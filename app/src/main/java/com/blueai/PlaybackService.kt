@@ -2,9 +2,21 @@ package com.blueai
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+
 class PlaybackService : MediaSessionService() {
  private var session: MediaSession? = null
- override fun onCreate() { super.onCreate(); session = MediaSession.Builder(this, ExoPlayer.Builder(this).build()).build() }
+ companion object { @Volatile var playerInstance: ExoPlayer? = null }
+ override fun onCreate() {
+  super.onCreate()
+  val exo = ExoPlayer.Builder(this).build()
+  playerInstance = exo
+  session = MediaSession.Builder(this, exo).build()
+ }
  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
- override fun onDestroy() { session?.run { player.release(); release() }; session = null; super.onDestroy() }
+ override fun onDestroy() {
+  session?.run { player.release(); release() }
+  session = null
+  playerInstance = null
+  super.onDestroy()
+ }
 }
