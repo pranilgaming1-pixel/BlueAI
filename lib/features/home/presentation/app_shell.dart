@@ -231,7 +231,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF080D18),
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
     body: SafeArea(child: Column(children: [
       Expanded(child: IndexedStack(index: _tab, children: [_home(), _searchPage(), _device(), _downloads()])),
       _mini(),
@@ -260,8 +260,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _head(String title, String subtitle) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white)),
-      Text(subtitle, style: const TextStyle(color: Color(0xFF9EABC3))),
+      Text(title, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
+      Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
     ]),
   );
 
@@ -279,7 +279,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       ]),
     )),
     Padding(padding: const EdgeInsets.fromLTRB(20, 24, 20, 10), child: Row(children: [
-      const Expanded(child: Text('Discover online', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
+      Expanded(child: Text('Discover online', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 21, fontWeight: FontWeight.bold))),
       IconButton(onPressed: _load, icon: const Icon(Icons.refresh, color: Colors.white)),
     ])),
     if (_loading) const Center(child: CircularProgressIndicator())
@@ -314,8 +314,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         leading: Container(width: 48, height: 48, decoration: BoxDecoration(color: const Color(0xFF1D3152), borderRadius: BorderRadius.circular(12)),
           child: t.artworkUrl == null ? const Icon(Icons.music_note, color: Color(0xFF83B6FF)) : ClipRRect(borderRadius: BorderRadius.circular(12),
             child: CachedNetworkImage(imageUrl: t.artworkUrl!, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.music_note)))),
-        title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-        subtitle: Text(t.artist, style: const TextStyle(color: Color(0xFF9EABC3))),
+        title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
+        subtitle: Text(t.artist, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(tooltip: 'Generate lyrics with offline AI', onPressed: _generatingLyrics ? null : () => _generateLyrics(t), icon: const Icon(Icons.auto_awesome, color: Color(0xFF9CCAFF))),
           IconButton(tooltip: 'Import synced LRC lyrics', onPressed: () => _importLyrics(t), icon: const Icon(Icons.lyrics_outlined, color: Color(0xFF9CCAFF))),
@@ -327,7 +327,110 @@ class _AppShellState extends ConsumerState<AppShell> {
   );
 
   Widget _empty(String message) => Center(child: Padding(padding: const EdgeInsets.all(28),
-    child: Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF9EABC3)))));
+    child: Text(message, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))));
+
+
+  Future<void> _showNowPlaying() async {
+    final handler = ref.read(audioHandlerProvider);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      sheetAnimationStyle: AnimationStyle(
+        duration: const Duration(milliseconds: 520),
+        reverseDuration: const Duration(milliseconds: 360),
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeInCubic,
+      ),
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: StreamBuilder<MediaItem?>(
+            stream: handler.mediaItem,
+            builder: (context, snapshot) {
+              final item = snapshot.data;
+              if (item == null) return const SizedBox.shrink();
+              return GlassSurface(
+                radius: 30,
+                blurSigma: 26,
+                padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(.30),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    Container(
+                      width: 210,
+                      height: 210,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF64B5FF), Color(0xFF164A91), Color(0xFF101C32)],
+                        ),
+                        boxShadow: [
+                          BoxShadow(color: const Color(0xFF3987F5).withOpacity(.28), blurRadius: 34, spreadRadius: 2),
+                        ],
+                      ),
+                      child: const Icon(Icons.graphic_eq_rounded, size: 92, color: Colors.white),
+                    ),
+                    const SizedBox(height: 26),
+                    Text(item.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
+                    const SizedBox(height: 6),
+                    Text(item.artist ?? 'Unknown artist',
+                      style: TextStyle(fontSize: 15, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    const SizedBox(height: 22),
+                    StreamBuilder<PlaybackState>(
+                      stream: handler.playbackState,
+                      builder: (context, state) {
+                        final playing = state.data?.playing ?? false;
+                        return Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton(
+                              iconSize: 34,
+                              onPressed: handler.skipToPrevious,
+                              icon: const Icon(Icons.skip_previous_rounded),
+                            ),
+                            const SizedBox(width: 18),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                shape: const CircleBorder(),
+                                padding: const EdgeInsets.all(18),
+                                backgroundColor: const Color(0xFF347FE4),
+                              ),
+                              onPressed: () => playing ? handler.pause() : handler.play(),
+                              child: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 34),
+                            ),
+                            const SizedBox(width: 18),
+                            IconButton(
+                              iconSize: 34,
+                              onPressed: handler.skipToNext,
+                              icon: const Icon(Icons.skip_next_rounded),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _mini() {
     final h = ref.watch(audioHandlerProvider);
@@ -340,10 +443,14 @@ class _AppShellState extends ConsumerState<AppShell> {
           tint: const Color(0xFF1A2942),
           child: Row(children: [
           const Icon(Icons.equalizer, color: Color(0xFF80B7FF)), const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-            Text(m.artist ?? '', style: const TextStyle(color: Color(0xFF9EABC3), fontSize: 12)),
-          ])),
+          Expanded(child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _showNowPlaying,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
+              Text(m.artist ?? '', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+            ]),
+          )),
           StreamBuilder<PlaybackState>(stream: h.playbackState, builder: (_, p) {
             final playing = p.data?.playing ?? false;
             return IconButton(onPressed: () => playing ? h.pause() : h.play(), icon: Icon(playing ? Icons.pause : Icons.play_arrow, color: Colors.white));
