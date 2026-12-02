@@ -30,9 +30,9 @@ jobs:
               raise SystemExit("on_audio_query_android Gradle file was not found")
           for gradle in matches:
               text = gradle.read_text()
-              text, sdk_count = re.subn(r'compileSdkVersion\\s+\\d+', 'compileSdkVersion 35', text)
+              text, sdk_count = re.subn(r'compileSdkVersion\s+\d+', 'compileSdkVersion 35', text)
               if sdk_count == 0:
-                  text, sdk_count = re.subn(r'android\\s*\\{', 'android {\\n    compileSdkVersion 35', text, count=1)
+                  text, sdk_count = re.subn(r'android\s*\{', 'android {\\n    compileSdkVersion 35', text, count=1)
               if sdk_count == 0:
                   raise SystemExit(f"Could not set compileSdk 35 in {gradle}")
               print(f"Set plugin compileSdk to 35 in {gradle}")
