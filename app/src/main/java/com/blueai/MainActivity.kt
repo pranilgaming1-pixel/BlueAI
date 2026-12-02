@@ -144,7 +144,7 @@ private fun MusicApp(context: Context) {
    Spacer(Modifier.weight(1f))
    if (page == "Home") {
     Text("VOLUME BOOST", color = cyan, fontSize = 10.sp, letterSpacing = 2.sp)
-    Row(verticalAlignment = Alignment.CenterVertically) { Text(if (boost == 0f) "Off" else "+${boost.toInt() / 100f} dB", color = muted, fontSize = 11.sp); Slider(value = boost, onValueChange = { value -> boost = value; runCatching { if (enhancer == null && player != null) enhancer = LoudnessEnhancer(player!!.audioSessionId).apply { enabled = true }; enhancer?.setTargetGain(value.toInt()) } }, valueRange = 0f..600f, modifier = Modifier.weight(1f)) }
+    Row(verticalAlignment = Alignment.CenterVertically) { Text(if (boost == 0f) "Off" else "+${boost.toInt() / 100f} dB", color = muted, fontSize = 11.sp); Slider(value = boost, onValueChange = { value -> boost = value; runCatching { val sessionId = PlaybackService.playerInstance?.audioSessionId ?: 0; if (enhancer == null && sessionId > 0) enhancer = LoudnessEnhancer(sessionId).apply { enabled = true }; enhancer?.setTargetGain(value.toInt()) } }, valueRange = 0f..600f, modifier = Modifier.weight(1f)) }
     Text("Boost may cause distortion at high levels. Keep listening volume comfortable.", color = muted, fontSize = 9.sp)
    }
    if (player?.currentMediaItem != null) MiniBar(title, playing, { player?.let { if (it.isPlaying) it.pause() else it.play() } }, { player?.seekToNextMediaItem() })
