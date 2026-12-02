@@ -8,14 +8,28 @@ late final AudioHandler waveAudioHandler;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  waveAudioHandler = await AudioService.init(
-    builder: WaveAudioHandler.new,
-    config: const AudioServiceConfig(
-      androidNotificationChannelId: 'com.bluetune.playback',
-      androidNotificationChannelName: 'BlueTune playback',
-      androidNotificationOngoing: true,
-      androidStopForegroundOnPause: true,
-    ),
-  );
+
+  // Never block the app's first screen on Android media-service startup.
+  try {
+    waveAudioHandler = await AudioService.init(
+      builder: WaveAudioHandler.new,
+      config: const AudioServiceConfig(
+        androidNotificationChannelId: 'com.bluetune.playback',
+        androidNotificationChannelName: 'BlueTune playback',
+        androidNotificationOngoing: true,
+        androidStopForegroundOnPause: true,
+      ),
+    );
+  } catch (error, stackTrace) {
+    FlutterError.reportError(FlutterErrorDetails(
+      exception: error,
+      stack: stackTrace,
+      library: 'BlueTune audio startup',
+      context: ErrorDescription('while starting the background audio service'),
+    ));
+    // Keep the app usable even if the optional background service cannot start.
+    waveAudioHandler = WaveAudioHandler();
+  }
+
   runApp(const ProviderScope(child: BlueTuneApp()));
 }
