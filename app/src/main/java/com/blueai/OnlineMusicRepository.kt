@@ -26,6 +26,8 @@ object OnlineMusicRepository {
     val metaConn = (metaUrl.openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 10000; setRequestProperty("User-Agent", "BlueTune-Android/3.1") }
     val meta = JSONObject(metaConn.inputStream.bufferedReader().use { it.readText() })
     metaConn.disconnect()
+    val license = meta.optJSONObject("metadata")?.optString("licenseurl") ?: ""
+    if (!(license.contains("creativecommons.org", true) || license.contains("publicdomain", true))) continue
     val files = meta.optJSONArray("files") ?: continue
     var audioName: String? = null
     for (j in 0 until files.length()) {
