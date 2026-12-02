@@ -31,51 +31,41 @@ class WaveAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       ));
     });
     _player.currentIndexStream.listen((index) {
-      if (index != null && index < queue.value.length) {
-        mediaItem.add(queue.value[index]);
-      }
+      if (index != null && index < queue.value.length) mediaItem.add(queue.value[index]);
     });
   }
 
   MediaItem toMediaItem(MusicTrack track) => MediaItem(
-    id: track.id,
-    title: track.title,
-    artist: track.artist,
-    album: track.album,
+    id: track.id, title: track.title, artist: track.artist, album: track.album,
     artUri: track.artworkUrl == null ? null : Uri.tryParse(track.artworkUrl!),
     duration: track.duration,
-    extras: {'url': track.streamUrl, 'license': track.licenseUrl ?? ''},
+    extras: {'url': track.streamUrl, 'localPath': track.localPath, 'license': track.licenseUrl ?? ''},
   );
 
   Future<void> playTracks(List<MusicTrack> tracks, {int startIndex = 0}) async {
     if (tracks.isEmpty) return;
     final items = tracks.map(toMediaItem).toList(growable: false);
+    final safeIndex = startIndex.clamp(0, tracks.length - 1);
     queue.add(items);
     await _player.setAudioSources(
       tracks.map((track) => AudioSource.uri(track.isLocal ? Uri.file(track.localPath!) : Uri.parse(track.streamUrl))).toList(),
-      initialIndex: startIndex.clamp(0, tracks.length - 1),
+      initialIndex: safeIndex,
       preload: true,
     );
+    mediaItem.add(items[safeIndex]);
     await _player.play();
   }
 
-  @override
-  Future<void> play() => _player.play();
-  @override
-  Future<void> pause() => _player.pause();
-  @override
-  Future<void> seek(Duration position) => _player.seek(position);
-  @override
-  Future<void> skipToNext() => _player.seekToNext();
-  @override
-  Future<void> skipToPrevious() => _player.seekToPrevious();
-  @override
-  Future<void> stop() async {
-    await _player.stop();
-    await super.stop();
-  }
+  @override Future<void> play() => _player.play();
+  @override Future<void> pause() => _player.pause();
+  @override Future<void> seek(Duration position) => _player.seek(position);
+  @override Future<void> skipToNext() => _player.seekToNext();
+  @override Future<void> skipToPrevious() => _player.seekToPrevious();
+  @override Future<void> stop() async { await _player.stop(); await super.stop(); }
 
-  Stream<Duration> get positionStream => _player.positionStream;\n  Stream<Duration?> get durationStream => _player.durationStream;\n\n  Future<void> setSpeed(double speed) => _player.setSpeed(speed.clamp(0.5, 2.0));
+  Stream<Duration> get positionStream => _player.positionStream;
+  Stream<Duration?> get durationStream => _player.durationStream;
+  Future<void> setSpeed(double speed) => _player.setSpeed(speed.clamp(0.5, 2.0));
   Future<void> setShuffle(bool enabled) => _player.setShuffleModeEnabled(enabled);
   Future<void> setRepeatAll() => _player.setLoopMode(LoopMode.all);
 }
