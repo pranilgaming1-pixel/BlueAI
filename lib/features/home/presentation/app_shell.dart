@@ -11,7 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/providers.dart';
-import '../../../core/widgets/glass_panel.dart';
+import '../../../core/widgets/glass_surface.dart';
 import '../../player/domain/music_track.dart';
 import '../../player/presentation/lyrics_sheet.dart';
 
@@ -238,7 +238,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     ])),
     bottomNavigationBar: SafeArea(child: Padding(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-      child: GlassPanel(
+      child: GlassSurface(
         padding: EdgeInsets.zero,
         radius: 22,
         tint: const Color(0xFF172844),
@@ -308,7 +308,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   Widget _tile(MusicTrack t, List<MusicTrack> src) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    child: GlassPanel(radius: 18, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    child: GlassSurface(radius: 18, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
         leading: Container(width: 48, height: 48, decoration: BoxDecoration(color: const Color(0xFF1D3152), borderRadius: BorderRadius.circular(12)),
@@ -336,7 +336,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (m == null) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-        child: GlassPanel(radius: 18, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        child: GlassSurface(radius: 18, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           tint: const Color(0xFF1A2942),
           child: Row(children: [
           const Icon(Icons.equalizer, color: Color(0xFF80B7FF)), const SizedBox(width: 10),
