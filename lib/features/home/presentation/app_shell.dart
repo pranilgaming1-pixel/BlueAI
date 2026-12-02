@@ -248,7 +248,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       child: GlassSurface(
         padding: EdgeInsets.zero,
         radius: 22,
-        tint: const Color(0xFF172844),
         child: NavigationBar(
           backgroundColor: Colors.transparent,
           indicatorColor: const Color(0xFF244879),
@@ -316,6 +315,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _tile(MusicTrack t, List<MusicTrack> src) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     child: GlassSurface(radius: 18, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      onTap: () => _play(t, src),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
         leading: Container(width: 48, height: 48, decoration: BoxDecoration(color: const Color(0xFF1D3152), borderRadius: BorderRadius.circular(12)),
@@ -328,7 +328,6 @@ class _AppShellState extends ConsumerState<AppShell> {
           IconButton(tooltip: 'Import synced LRC lyrics', onPressed: () => _importLyrics(t), icon: const Icon(Icons.lyrics_outlined, color: Color(0xFF9CCAFF))),
           IconButton(onPressed: () => _play(t, src), icon: const Icon(Icons.play_circle_fill, color: Color(0xFF69A7FF), size: 32)),
         ]),
-        onTap: () => _play(t, src),
       ),
     ),
   );
@@ -477,7 +476,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
         child: GlassSurface(radius: 18, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          tint: const Color(0xFF1A2942),
           child: Row(children: [
           const Icon(Icons.equalizer, color: Color(0xFF80B7FF)), const SizedBox(width: 10),
           Expanded(child: GestureDetector(
@@ -490,9 +488,9 @@ class _AppShellState extends ConsumerState<AppShell> {
           )),
           StreamBuilder<PlaybackState>(stream: h.playbackState, builder: (_, p) {
             final playing = p.data?.playing ?? false;
-            return IconButton(onPressed: () => playing ? h.pause() : h.play(), icon: Icon(playing ? Icons.pause : Icons.play_arrow, color: Colors.white));
+            return IconButton(onPressed: () => playing ? h.pause() : h.play(), icon: Icon(playing ? Icons.pause : Icons.play_arrow, color: Theme.of(context).colorScheme.onSurface));
           }),
-          IconButton(onPressed: h.skipToNext, icon: const Icon(Icons.skip_next, color: Colors.white)),
+          IconButton(onPressed: h.skipToNext, icon: Icon(Icons.skip_next, color: Theme.of(context).colorScheme.onSurface)),
           ]),
         ),
       );
