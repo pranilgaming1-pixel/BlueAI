@@ -79,6 +79,7 @@ private fun JarvisApp(speak: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
     var backendUrl by remember { mutableStateOf("") }
+    var backendToken by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("SYSTEM STARTING") }
     var busy by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(true) }
@@ -112,7 +113,7 @@ private fun JarvisApp(speak: (String) -> Unit) {
         scope.launch {
             runCatching {
                 store.save(messages.toList())
-                client.reply(backendUrl, messages.toList())
+                client.reply(backendUrl, backendToken, messages.toList())
             }.onSuccess { answer ->
                 messages.add(ChatMessage("assistant", answer))
                 store.save(messages.toList())
@@ -176,8 +177,23 @@ private fun JarvisApp(speak: (String) -> Unit) {
                                 focusedLabelColor = blue
                             )
                         )
+                        OutlinedTextField(
+                            value = backendToken,
+                            onValueChange = { backendToken = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Private backend access token") },
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedBorderColor = blue,
+                                unfocusedBorderColor = Color(0xFF426078),
+                                focusedLabelColor = blue
+                            )
+                        )
                         Text(
-                            "The app never stores a provider API key. A trusted adult must configure the private backend and its billing credentials. Do not paste API keys here.",
+                            "A trusted adult should configure the private backend and provider billing. The provider API key stays on the server. Never paste it into this app.",
                             color = Color.LightGray,
                             fontSize = 10.sp
                         )
