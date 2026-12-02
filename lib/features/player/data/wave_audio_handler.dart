@@ -75,7 +75,7 @@ class WaveAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     await super.stop();
   }
 
-  Future<void> setSpeed(double speed) => _player.setSpeed(speed.clamp(0.5, 2.0));
+  Stream<Duration> get positionStream => _player.positionStream;\n  Stream<Duration?> get durationStream => _player.durationStream;\n\n  Future<void> setSpeed(double speed) => _player.setSpeed(speed.clamp(0.5, 2.0));
   Future<void> setShuffle(bool enabled) => _player.setShuffleModeEnabled(enabled);
   Future<void> setRepeatAll() => _player.setLoopMode(LoopMode.all);
 }
