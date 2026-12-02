@@ -227,7 +227,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final lrc = _lyrics[track.id] ?? prefs.getString('lyrics.' + track.id) ?? '';
     if (!mounted) return;
     showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
-      sheetAnimationStyle: AnimationStyle(
+      sheetAnimationStyle: const AnimationStyle(
         duration: const Duration(milliseconds: 520),
         reverseDuration: const Duration(milliseconds: 360),
         curve: Curves.easeOutBack,
