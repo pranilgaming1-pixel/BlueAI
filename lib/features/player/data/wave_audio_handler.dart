@@ -52,7 +52,7 @@ class WaveAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final items = tracks.map(toMediaItem).toList(growable: false);
     queue.add(items);
     await _player.setAudioSources(
-      tracks.map((track) => AudioSource.uri(Uri.parse(track.streamUrl))).toList(),
+      tracks.map((track) => AudioSource.uri(track.isLocal ? Uri.file(track.localPath!) : Uri.parse(track.streamUrl))).toList(),
       initialIndex: startIndex.clamp(0, tracks.length - 1),
       preload: true,
     );
