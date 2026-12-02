@@ -19,6 +19,22 @@ jobs:
         run: flutter create --platforms=android,ios --org com.bluetune --project-name bluetune .
       - name: Resolve dependencies
         run: flutter pub get
+      - name: Patch legacy on_audio_query Android namespace
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path.home() / ".pub-cache/hosted/pub.dev/on_audio_query_android-1.1.0/android/build.gradle"
+          manifest = gradle.parent / "src/main/AndroidManifest.xml"
+          if gradle.exists():
+              text = gradle.read_text()
+              if not re.search(r'namespace\\s+[\'"]', text):
+                  match = re.search(r'<manifest[^>]*package=[\'"]([^\'"]+)', manifest.read_text())
+                  namespace = match.group(1) if match else "com.lucasjosino.on_audio_query"
+                  text = re.sub(r'android\\s*\\{', 'android {\\n    namespace "' + namespace + '"', text, count=1)
+                  gradle.write_text(text)
+          PY
       - name: Generate Drift database
         run: dart run build_runner build --delete-conflicting-outputs
       - name: Analyze Dart source
