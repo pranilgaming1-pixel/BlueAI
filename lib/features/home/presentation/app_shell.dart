@@ -226,6 +226,12 @@ class _AppShellState extends ConsumerState<AppShell> {
     final lrc = _lyrics[track.id] ?? prefs.getString('lyrics.' + track.id) ?? '';
     if (!mounted) return;
     showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+      sheetAnimationStyle: AnimationStyle(
+        duration: const Duration(milliseconds: 520),
+        reverseDuration: const Duration(milliseconds: 360),
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeInCubic,
+      ),
       builder: (_) => LyricsSheet(track: track, handler: ref.read(audioHandlerProvider), lrc: lrc));
   }
 
@@ -265,7 +271,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     ]),
   );
 
-  Widget _home() => RefreshIndicator(onRefresh: _load, child: ListView(children: [
+  Widget _home() => RefreshIndicator(onRefresh: _load, child: ListView(physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()), children: [
     _head('BlueTune', 'Your music. Your way.'),
     Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Container(
       padding: const EdgeInsets.all(22),
