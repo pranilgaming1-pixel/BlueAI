@@ -30,6 +30,12 @@ jobs:
               raise SystemExit("on_audio_query_android Gradle file was not found")
           for gradle in matches:
               text = gradle.read_text()
+              text, sdk_count = re.subn(r'compileSdkVersion\\s+\\d+', 'compileSdkVersion 35', text)
+              if sdk_count == 0:
+                  text, sdk_count = re.subn(r'android\\s*\\{', 'android {\\n    compileSdkVersion 35', text, count=1)
+              if sdk_count == 0:
+                  raise SystemExit(f"Could not set compileSdk 35 in {gradle}")
+              print(f"Set plugin compileSdk to 35 in {gradle}")
               if not re.search(r'namespace\s+[\'"]', text):
                   manifest = gradle.parent / "src/main/AndroidManifest.xml"
                   if not manifest.exists():
@@ -54,6 +60,7 @@ jobs:
       - name: Verify legacy Android compatibility patch
         run: |
           grep -n "namespace" "$HOME"/.pub-cache/hosted/pub.dev/on_audio_query_android-*/android/build.gradle
+          grep -n "compileSdkVersion 35" "$HOME"/.pub-cache/hosted/pub.dev/on_audio_query_android-*/android/build.gradle
           grep -n 'jvmTarget = "11"' "$HOME"/.pub-cache/hosted/pub.dev/on_audio_query_android-*/android/build.gradle
       - name: Generate Drift database
         run: dart run build_runner build --delete-conflicting-outputs
