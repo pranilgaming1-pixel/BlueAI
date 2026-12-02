@@ -25,16 +25,29 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
-          gradle = Path.home() / ".pub-cache/hosted/pub.dev/on_audio_query_android-1.1.0/android/build.gradle"
-          manifest = gradle.parent / "src/main/AndroidManifest.xml"
-          if gradle.exists():
+          matches = list((Path.home() / ".pub-cache/hosted/pub.dev").glob("on_audio_query_android-*/android/build.gradle"))
+          if not matches:
+              raise SystemExit("on_audio_query_android Gradle file was not found")
+          for gradle in matches:
               text = gradle.read_text()
-              if not re.search(r'namespace\\s+[\'"]', text):
-                  match = re.search(r'<manifest[^>]*package=[\'"]([^\'"]+)', manifest.read_text())
-                  namespace = match.group(1) if match else "com.lucasjosino.on_audio_query"
-                  text = re.sub(r'android\\s*\\{', 'android {\\n    namespace "' + namespace + '"', text, count=1)
-                  gradle.write_text(text)
+              if re.search(r'namespace\s+[\'"]', text):
+                  print(f"Namespace already present: {gradle}")
+                  continue
+              manifest = gradle.parent / "src/main/AndroidManifest.xml"
+              if not manifest.exists():
+                  raise SystemExit(f"Android manifest missing: {manifest}")
+              match = re.search(r'<manifest[^>]*package=[\'"]([^\'"]+)', manifest.read_text())
+              if not match:
+                  raise SystemExit(f"Could not read package from {manifest}")
+              namespace = match.group(1)
+              updated, count = re.subn(r'android\s*\{', 'android {\n    namespace "' + namespace + '"', text, count=1)
+              if count != 1:
+                  raise SystemExit(f"Could not insert namespace in {gradle}")
+              gradle.write_text(updated)
+              print(f"Added namespace {namespace} to {gradle}")
           PY
+      - name: Verify legacy namespace patch
+        run: grep -n "namespace" "$HOME"/.pub-cache/hosted/pub.dev/on_audio_query_android-*/android/build.gradle
       - name: Generate Drift database
         run: dart run build_runner build --delete-conflicting-outputs
       - name: Analyze Dart source
