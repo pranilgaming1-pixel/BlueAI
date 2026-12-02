@@ -45,7 +45,7 @@ jobs:
                   print(f"Added namespace {namespace} to {gradle}")
               else:
                   print(f"Namespace already present: {gradle}")
-              kotlin_fix = '\\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\\n    kotlinOptions { jvmTarget = "11" }\\n}\\n'
+              kotlin_fix = '\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\n    kotlinOptions { jvmTarget = "11" }\n}\n'
               if 'jvmTarget = "11"' not in text:
                   text += kotlin_fix
                   print(f"Pinned Kotlin JVM target to 11 in {gradle}")
