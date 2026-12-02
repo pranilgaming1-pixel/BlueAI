@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/lrc_lyrics.dart';
 import '../domain/music_track.dart';
 import '../data/wave_audio_handler.dart';
@@ -31,7 +32,11 @@ class _LyricsSheetState extends State<LyricsSheet> {
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Save'))],
     ));
     controller.dispose();
-    if (edited != null && mounted) setState(() { _lrc = edited; _lastActive = -2; });
+    if (edited != null && mounted) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('lyrics.' + widget.track.id, edited);
+      setState(() { _lrc = edited; _lastActive = -2; });
+    }
   }
   @override
   void dispose() {
