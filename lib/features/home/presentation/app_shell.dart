@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit.dart';
+import 'package:whisper_kit/whisper_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +24,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   List<MusicTrack> _tracks = [];
   List<MusicTrack> _local = [];
   bool _loading = false;
+  bool _generatingLyrics = false;
+  double? _modelProgress;
   String? _error;
   final Map<String, String> _lyrics = {};
 
@@ -97,6 +101,86 @@ class _AppShellState extends ConsumerState<AppShell> {
   Future<void> _play(MusicTrack track, List<MusicTrack> list) async {
     try { final index = list.indexOf(track); await ref.read(audioHandlerProvider).playTracks(list, startIndex: index < 0 ? 0 : index); }
     catch (_) { _toast('This audio file could not be played.'); }
+  }
+
+  Future<void> _generateLyrics(MusicTrack track) async {
+    final sourcePath = track.localPath;
+    if (sourcePath == null || !File(sourcePath).existsSync()) {
+      _toast('Offline AI lyrics currently works with songs imported from your device.');
+      return;
+    }
+    if (_generatingLyrics) return;
+    setState(() { _generatingLyrics = true; _modelProgress = null; });
+    File? wav;
+    try {
+      _toast('Preparing audio for offline AI…');
+      final support = await getApplicationSupportDirectory();
+      final work = Directory('${support.path}/BlueTuneAI');
+      await work.create(recursive: true);
+      final safeId = track.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      wav = File('${work.path}/${safeId}_lyrics.wav');
+      final inputArg = sourcePath.replaceAll('"', r'\"');
+      final outputArg = wav.path.replaceAll('"', r'\"');
+      final conversion = await FFmpegKit.execute(
+        '-y -i "$inputArg" -vn -ac 1 -ar 16000 -c:a pcm_s16le "$outputArg"',
+      );
+      final conversionCode = await conversion.getReturnCode();
+      if (!ReturnCode.isSuccess(conversionCode) || !await wav.exists()) {
+        throw Exception('Could not decode this song for transcription.');
+      }
+
+      final modelDir = Directory('${support.path}/BlueTuneAI/models');
+      await modelDir.create(recursive: true);
+      final whisper = Whisper(
+        model: WhisperModel.tiny,
+        modelDir: modelDir.path,
+        onDownloadProgress: (received, total) {
+          if (!mounted) return;
+          setState(() => _modelProgress = total > 0 ? received / total : null);
+        },
+      );
+      _toast('Offline AI is preparing its small on-device model. First setup needs internet once.');
+      final result = await whisper.transcribe(
+        transcribeRequest: TranscribeRequest(
+          audio: wav.path,
+          language: 'auto',
+          isNoTimestamps: false,
+          splitOnWord: false,
+          threads: 3,
+        ),
+      );
+      final segments = result.segments ?? [];
+      String lrc;
+      if (segments.isNotEmpty) {
+        lrc = segments
+            .where((segment) => segment.text.trim().isNotEmpty)
+            .map((segment) {
+              final ms = segment.fromTs.inMilliseconds;
+              final minutes = (ms ~/ 60000).toString().padLeft(2, '0');
+              final seconds = ((ms % 60000) ~/ 1000).toString().padLeft(2, '0');
+              final centiseconds = ((ms % 1000) ~/ 10).toString().padLeft(2, '0');
+              return '[$minutes:$seconds.$centiseconds]${segment.text.trim()}';
+            }).join('\n');
+      } else {
+        lrc = '[00:00.00]${result.text.trim()}';
+      }
+      if (lrc.trim().isEmpty || lrc == '[00:00.00]') {
+        throw Exception('The AI could not detect clear vocals in this song.');
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('lyrics.' + track.id, lrc);
+      if (!mounted) return;
+      setState(() => _lyrics[track.id] = lrc);
+      _toast('AI lyrics generated on this device. Check and correct any mistakes.');
+      await _showLyrics(track);
+    } catch (error) {
+      _toast('Could not generate lyrics: ${error.toString().replaceFirst('Exception: ', '')}');
+    } finally {
+      if (wav != null && await wav.exists()) {
+        try { await wav.delete(); } catch (_) {}
+      }
+      if (mounted) setState(() { _generatingLyrics = false; _modelProgress = null; });
+    }
   }
 
   Future<void> _importLyrics(MusicTrack track) async {
@@ -201,6 +285,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
         subtitle: Text(t.artist, style: const TextStyle(color: Color(0xFF9EABC3))),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(tooltip: 'Generate lyrics with offline AI', onPressed: _generatingLyrics ? null : () => _generateLyrics(t), icon: const Icon(Icons.auto_awesome, color: Color(0xFF9CCAFF))),
           IconButton(tooltip: 'Import synced LRC lyrics', onPressed: () => _importLyrics(t), icon: const Icon(Icons.lyrics_outlined, color: Color(0xFF9CCAFF))),
           IconButton(onPressed: () => _play(t, src), icon: const Icon(Icons.play_circle_fill, color: Color(0xFF69A7FF), size: 32)),
         ]),
