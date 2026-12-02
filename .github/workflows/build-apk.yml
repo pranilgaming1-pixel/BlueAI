@@ -1,4 +1,4 @@
-name: Build BlueAI APK
+name: Build J.A.R.V.I.S. APK
 on:
   workflow_dispatch:
   push:
@@ -17,7 +17,8 @@ jobs:
           gradle-version: 8.10.2
       - name: Build debug APK
         run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          name: BlueAI-debug-apk
+          name: JARVIS-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
