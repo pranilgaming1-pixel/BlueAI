@@ -26,7 +26,6 @@ class _AppShellState extends ConsumerState<AppShell> {
   List<MusicTrack> _local = [];
   bool _loading = false;
   bool _generatingLyrics = false;
-  double? _modelProgress;
   String? _error;
   final Map<String, String> _lyrics = {};
 
@@ -138,7 +137,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       return;
     }
     if (_generatingLyrics) return;
-    setState(() { _generatingLyrics = true; _modelProgress = null; });
+    setState(() { _generatingLyrics = true; });
     File? wav;
     try {
       _toast('Preparing audio for offline AI…');
@@ -153,7 +152,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         '-y -i "$inputArg" -vn -ac 1 -ar 16000 -c:a pcm_s16le "$outputArg"',
       );
       final conversionCode = await conversion.getReturnCode();
-      if (!ReturnCode.isSuccess(conversionCode) || !await wav.exists()) {
+      if ((conversionCode == null || conversionCode.getValue() != 0) || !await wav.exists()) {
         throw Exception('Could not decode this song for transcription.');
       }
 
@@ -162,10 +161,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       final whisper = Whisper(
         model: WhisperModel.tiny,
         modelDir: modelDir.path,
-        onDownloadProgress: (received, total) {
-          if (!mounted) return;
-          setState(() => _modelProgress = total > 0 ? received / total : null);
-        },
       );
       _toast('Offline AI is preparing its small on-device model. First setup needs internet once.');
       final result = await whisper.transcribe(
@@ -207,7 +202,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (wav != null && await wav.exists()) {
         try { await wav.delete(); } catch (_) {}
       }
-      if (mounted) setState(() { _generatingLyrics = false; _modelProgress = null; });
+      if (mounted) setState(() { _generatingLyrics = false; });
     }
   }
 
