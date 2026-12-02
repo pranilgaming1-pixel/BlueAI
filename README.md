@@ -1,31 +1,20 @@
-# J.A.R.V.I.S. — Android assistant
+# BlueTune — Android music player
 
-This repository transforms the BlueAI prototype into J.A.R.V.I.S., an Android personal assistant designed for phones such as the Samsung Galaxy A16.
+BlueTune is a standalone offline-first Android music player for local audio files.
 
-## Android milestone 1 (2.0.0)
-- Kotlin + Jetpack Compose dark-blue interface and animated central orb
-- Cloud AI chat through a private backend
-- Conversation history stored locally with Preferences DataStore
-- Android speech recognition input
-- Android Text-to-Speech output using the en-GB locale where supported
-- Clear connection and provider error messages; no fabricated AI responses
+## Features in this build
+- Dark navy and cyan player interface
+- Import audio files from the phone using Android's document picker
+- Local music library and search
+- Play, pause, previous and next
+- Background playback through Android Media3 MediaSessionService
+- Android media notification and system media controls
+- Favourites within the current app session
 
-## Build the Android APK
-The **Build J.A.R.V.I.S. APK** GitHub Actions workflow runs on pushes to main and can also be started manually. After a successful run, open Actions, select the latest successful run, and download the `JARVIS-debug-apk` artifact.
+## Build
+The **Build BlueTune APK** GitHub Actions workflow builds a debug APK on pushes to main or when manually started. Download the `BlueTune-debug-apk` artifact from the successful run.
 
-## Private backend
-The Android app calls a private HTTPS backend at `POST /chat`. The backend code is in `backend/server.mjs` and uses Node.js 20 or later with no third-party packages.
-
-The backend keeps the provider API key on the server, requires a separate access token, limits request size and applies a basic per-IP rate limit. Its default bind address is `127.0.0.1`. Do not expose it directly to the public internet: a trusted adult/server administrator must deploy it behind HTTPS and add suitable authentication, monitoring and stronger rate limiting before remote use.
-
-A trusted adult must manage any provider account, billing and server credentials. Copy `backend/.env.example` into a private server-side environment file, replace the placeholder values there, and never commit real credentials. The Android app does not contain the provider API key. The access token is entered at runtime and kept only in app memory.
-
-## Current limitations
-Camera understanding, OCR, screen capture analysis, wake-word listening, reminders, device controls, web research and agent tool execution are not implemented yet. The app must not claim these operations are available until their Android components are added and tested.
-
-## Roadmap
-1. AI chat + local history + speech (current milestone)
-2. Camera vision and OCR with explicit camera permission
-3. User-consented screen capture and visual question answering
-4. Device integrations, reminders, editable memory and agent tools
-5. Backend hardening, automated tests, release signing and device verification
+## Notes
+- This player plays audio files that the user selects from their own device. It does not download copyrighted music or provide a streaming catalogue.
+- The Android document picker grants access only to files the user chooses; no broad storage permission is required.
+- Release signing and testing on a physical Samsung Galaxy A16 remain to be completed.
