@@ -2,6 +2,11 @@ package com.blueai
 
 import android.content.ComponentName
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.MediaStore
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -21,6 +26,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +64,14 @@ private fun MusicApp(context: Context) {
  var tracks by remember { mutableStateOf(emptyList<Track>()) }
  var favourites by remember { mutableStateOf(setOf<String>()) }
  var search by remember { mutableStateOf("") }
+ var onlineSearch by remember { mutableStateOf("") }
+ var onlineTracks by remember { mutableStateOf(emptyList<OnlineTrack>()) }
+ var onlineLoading by remember { mutableStateOf(false) }
+ var boost by remember { mutableFloatStateOf(0f) }
+ var enhancer by remember { mutableStateOf<LoudnessEnhancer?>(null) }
+ val scope = rememberCoroutineScope()
+ val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+ val libraryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) tracks = scanDeviceMusic(context) }
  var playing by remember { mutableStateOf(false) }
  var title by remember { mutableStateOf("Choose your first song") }
  var position by remember { mutableLongStateOf(0L) }
@@ -95,7 +112,7 @@ private fun MusicApp(context: Context) {
   Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF071827), Color(0xFF0B2C45), bg))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp)) {
    Row(Modifier.fillMaxWidth().padding(vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { Text("BLUETUNE", fontSize = 24.sp, color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 3.sp); Text("YOUR MUSIC. YOUR MOMENT.", color = cyan, fontSize = 9.sp, letterSpacing = 2.sp) }
-    IconButton(onClick = { picker.launch(arrayOf("audio/*")) }) { Icon(Icons.Default.Add, "Add music", tint = cyan) }
+    IconButton(onClick = { libraryPermission.launch(permission) }) { Icon(Icons.Default.FolderOpen, "Scan music library", tint = cyan) }
    }
    if (page == "Home") {
     Text("Good music.\nGood mood.", color = Color.White, fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.SemiBold)
@@ -104,22 +121,37 @@ private fun MusicApp(context: Context) {
     Spacer(Modifier.height(22.dp))
     Row(verticalAlignment = Alignment.CenterVertically) { Text("Recently added", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Spacer(Modifier.weight(1f)); Text(tracks.size.toString() + " TRACKS", color = muted, fontSize = 10.sp) }
     Spacer(Modifier.height(10.dp))
-    if (tracks.isEmpty()) EmptyState { picker.launch(arrayOf("audio/*")) }
+    if (tracks.isEmpty()) EmptyState { libraryPermission.launch(permission) }
     else TrackRows(tracks.take(5), favourites, { uri -> player?.let { startPlaylist(it, tracks, uri) } }, { uri -> favourites = if (favourites.contains(uri)) favourites - uri else favourites + uri })
    } else {
     Text(if (page == "Library") "Your library" else "Favourites", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(12.dp))
     OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search your music", color = muted) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = cyan) }, singleLine = true)
     Spacer(Modifier.height(12.dp))
-    if (visible.isEmpty()) EmptyState { picker.launch(arrayOf("audio/*")) }
+    if (page == "Online") {
+     Row(verticalAlignment = Alignment.CenterVertically) {
+      OutlinedTextField(onlineSearch, { onlineSearch = it }, Modifier.weight(1f), placeholder = { Text("Search online audio", color = muted) }, singleLine = true)
+      Spacer(Modifier.width(8.dp))
+      IconButton(onClick = { scope.launch { onlineLoading = true; onlineTracks = withContext(Dispatchers.IO) { OnlineMusicRepository.search(onlineSearch) }; onlineLoading = false } }) { Icon(Icons.Default.Search, null, tint = cyan) }
+     }
+     Text("Internet Archive audio · public collections", color = muted, fontSize = 10.sp)
+     if (onlineLoading) CircularProgressIndicator(color = cyan)
+     LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) { items(onlineTracks) { item -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(blue).clickable { player?.let { p -> p.setMediaItem(MediaItem.Builder().setUri(item.streamUrl).setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).setArtist(item.creator).build()).build()); p.prepare(); p.play() } }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Public, null, tint = cyan); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(item.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(item.creator, color = muted, fontSize = 10.sp) }; Icon(Icons.Default.PlayArrow, null, tint = cyan) } } }
+    } else if (visible.isEmpty()) EmptyState { libraryPermission.launch(permission) }
     else TrackRows(visible, favourites, { uri -> player?.let { startPlaylist(it, tracks, uri) } }, { uri -> favourites = if (favourites.contains(uri)) favourites - uri else favourites + uri })
    }
    Spacer(Modifier.weight(1f))
+   if (page == "Home") {
+    Text("VOLUME BOOST", color = cyan, fontSize = 10.sp, letterSpacing = 2.sp)
+    Row(verticalAlignment = Alignment.CenterVertically) { Text(if (boost == 0f) "Off" else "+${boost.toInt() / 100f} dB", color = muted, fontSize = 11.sp); Slider(value = boost, onValueChange = { value -> boost = value; runCatching { if (enhancer == null && player != null) enhancer = LoudnessEnhancer(player!!.audioSessionId).apply { enabled = true }; enhancer?.setTargetGain(value.toInt()) } }, valueRange = 0f..600f, modifier = Modifier.weight(1f)) }
+    Text("Boost may cause distortion at high levels. Keep listening volume comfortable.", color = muted, fontSize = 9.sp)
+   }
    if (player?.currentMediaItem != null) MiniBar(title, playing, { player?.let { if (it.isPlaying) it.pause() else it.play() } }, { player?.seekToNextMediaItem() })
    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceAround) {
     NavItem(Icons.Default.Home, "Home", page == "Home") { page = "Home"; search = "" }
     NavItem(Icons.Default.LibraryMusic, "Library", page == "Library") { page = "Library"; search = "" }
     NavItem(Icons.Default.Favorite, "Favourites", page == "Favourites") { page = "Favourites"; search = "" }
+    NavItem(Icons.Default.Public, "Online", page == "Online") { page = "Online"; search = "" }
    }
   }
  }
@@ -194,4 +226,20 @@ private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label
   Icon(icon, null, tint = if (selected) cyan else muted, modifier = Modifier.size(20.dp))
   Text(label, color = if (selected) cyan else muted, fontSize = 10.sp)
  }
+}
+
+private fun scanDeviceMusic(context: Context): List<Track> {
+ val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+ val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE)
+ val result = mutableListOf<Track>()
+ context.contentResolver.query(collection, projection, "${MediaStore.Audio.Media.IS_MUSIC} != 0", null, MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC")?.use { cursor ->
+  val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+  val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+  while (cursor.moveToNext()) {
+   val id = cursor.getLong(idCol)
+   val title = cursor.getString(titleCol) ?: "Unknown track"
+   result.add(Track(Uri.withAppendedPath(collection, id.toString()), title))
+  }
+ }
+ return result
 }
