@@ -3,6 +3,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,6 +59,17 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   Future<void> _pick() async {
     try {
+      // Ask for Android's music/audio permission before opening the device picker.
+      if (Platform.isAndroid) {
+        var permission = await Permission.audio.request();
+        if (!permission.isGranted) {
+          permission = await Permission.storage.request();
+        }
+        if (!permission.isGranted) {
+          _toast('Please allow BlueTune to access audio files in Settings, then try again.');
+          return;
+        }
+      }
       final result = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true);
       if (result == null) return;
       final docs = await getApplicationDocumentsDirectory();
