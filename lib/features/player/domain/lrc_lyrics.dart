@@ -5,11 +5,11 @@ class LyricLine {
 }
 
 class LrcLyrics {
-  static final _stamp = RegExp(r'\\[(\\d{1,2}):(\\d{2})(?:[.:](\\d{1,3}))?\\]');
+  static final _stamp = RegExp(r'\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]');
 
   static List<LyricLine> parse(String source) {
     final lines = <LyricLine>[];
-    for (final raw in source.split(RegExp(r'\\r?\\n'))) {
+    for (final raw in source.split(RegExp(r'\r?\n'))) {
       final matches = _stamp.allMatches(raw).toList();
       if (matches.isEmpty) continue;
       final text = raw.replaceAll(_stamp, '').trim();
