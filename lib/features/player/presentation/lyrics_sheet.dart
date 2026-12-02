@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/widgets/glass_surface.dart';
 import '../domain/lrc_lyrics.dart';
 import '../domain/music_track.dart';
 import '../data/wave_audio_handler.dart';
@@ -26,11 +27,44 @@ class _LyricsSheetState extends State<LyricsSheet> {
 
   Future<void> _editLyrics() async {
     final controller = TextEditingController(text: _lrc);
-    final edited = await showDialog<String>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Edit synced lyrics'),
-      content: SizedBox(width: 520, child: TextField(controller: controller, maxLines: 12, minLines: 6, decoration: const InputDecoration(hintText: '[00:12.34] lyric text'))),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Save'))],
-    ));
+    final edited = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+        child: GlassSurface(
+          radius: 26,
+          blurSigma: 24,
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Edit synced lyrics', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 14),
+              TextField(
+                controller: controller,
+                maxLines: 12,
+                minLines: 6,
+                decoration: const InputDecoration(
+                  hintText: '[00:12.34] lyric text',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+                  const SizedBox(width: 8),
+                  FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Save')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
     controller.dispose();
     if (edited != null && mounted) {
       final prefs = await SharedPreferences.getInstance();
