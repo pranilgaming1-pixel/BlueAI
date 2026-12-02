@@ -66,8 +66,9 @@ private fun MusicApp(context: Context) {
    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) name = it.getString(0) ?: name }
    Track(uri, name.substringBeforeLast('.'))
   }
-  tracks = (tracks + added).distinctBy { it.uri }
-  if (player != null && player!!.mediaItemCount == 0 && tracks.isNotEmpty()) startPlaylist(player!!, tracks, tracks.first().uri)
+  val combined = (tracks + added).distinctBy { it.uri }
+  tracks = combined
+  if (player != null && player!!.mediaItemCount == 0 && combined.isNotEmpty()) startPlaylist(player!!, combined, combined.first().uri)
  }
  DisposableEffect(context) {
   val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
