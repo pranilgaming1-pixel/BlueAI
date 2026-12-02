@@ -3,11 +3,30 @@ import 'features/home/presentation/app_shell.dart';
 
 class BlueTuneApp extends StatelessWidget {
   const BlueTuneApp({super.key});
-  @override Widget build(BuildContext context) => MaterialApp(
-    title:'BlueTune',debugShowCheckedModeBanner:false,
-    theme:ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF080D18),
-      colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF3987F5),brightness:Brightness.dark),useMaterial3:true),
-    home:const _LaunchScreen(),
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'BlueTune',
+    debugShowCheckedModeBanner: false,
+    themeMode: ThemeMode.system,
+    theme: ThemeData(
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: const Color(0xFFF3F6FC),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF2878E8),
+        brightness: Brightness.light,
+      ),
+      useMaterial3: true,
+    ),
+    darkTheme: ThemeData(
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: const Color(0xFF080D18),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF3987F5),
+        brightness: Brightness.dark,
+      ),
+      useMaterial3: true,
+    ),
+    home: const _LaunchScreen(),
   );
 }
 
