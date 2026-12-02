@@ -241,16 +241,25 @@ class _AppShellState extends ConsumerState<AppShell> {
       Expanded(child: IndexedStack(index: _tab, children: [_home(), _searchPage(), _device(), _downloads()])),
       _mini(),
     ])),
-    bottomNavigationBar: NavigationBar(
-      backgroundColor: const Color(0xFF101A2B), indicatorColor: const Color(0xFF244879),
-      selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v),
-      destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
-        NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
-        NavigationDestination(icon: Icon(Icons.phone_android), label: 'My music'),
-        NavigationDestination(icon: Icon(Icons.download), label: 'Downloads'),
-      ],
-    ),
+    bottomNavigationBar: SafeArea(child: Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      child: GlassPanel(
+        padding: EdgeInsets.zero,
+        radius: 22,
+        tint: const Color(0xFF172844),
+        child: NavigationBar(
+          backgroundColor: Colors.transparent,
+          indicatorColor: const Color(0xFF244879),
+          selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
+            NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+            NavigationDestination(icon: Icon(Icons.phone_android), label: 'My music'),
+            NavigationDestination(icon: Icon(Icons.download), label: 'Downloads'),
+          ],
+        ),
+      ),
+    )),
   );
 
   Widget _head(String title, String subtitle) => Padding(
@@ -330,9 +339,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     return StreamBuilder<MediaItem?>(stream: h.mediaItem, builder: (context, snapshot) {
       final m = snapshot.data;
       if (m == null) return const SizedBox.shrink();
-      return Container(margin: const EdgeInsets.fromLTRB(12, 4, 12, 8), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        decoration: BoxDecoration(color: const Color(0xFF1A2942), borderRadius: BorderRadius.circular(16)),
-        child: Row(children: [
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        child: GlassPanel(radius: 18, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          tint: const Color(0xFF1A2942),
+          child: Row(children: [
           const Icon(Icons.equalizer, color: Color(0xFF80B7FF)), const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
@@ -343,7 +354,8 @@ class _AppShellState extends ConsumerState<AppShell> {
             return IconButton(onPressed: () => playing ? h.pause() : h.play(), icon: Icon(playing ? Icons.pause : Icons.play_arrow, color: Colors.white));
           }),
           IconButton(onPressed: h.skipToNext, icon: const Icon(Icons.skip_next, color: Colors.white)),
-        ]),
+          ]),
+        ),
       );
     });
   }
