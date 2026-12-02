@@ -1,10 +1,10 @@
-name: Build J.A.R.V.I.S. APK
+name: Build BlueTune APK
 on:
   workflow_dispatch:
   push:
     branches: [main]
 concurrency:
-  group: jarvis-android-build-${{ github.ref }}
+  group: bluetune-android-build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -23,5 +23,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: JARVIS-debug-apk
+          name: BlueTune-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
