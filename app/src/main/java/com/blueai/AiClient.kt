@@ -10,8 +10,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class AiClient {
-    suspend fun reply(backendUrl: String, history: List<ChatMessage>): String = withContext(Dispatchers.IO) {
+    suspend fun reply(backendUrl: String, accessToken: String, history: List<ChatMessage>): String = withContext(Dispatchers.IO) {
         require(backendUrl.startsWith("https://")) { "Configure a secure HTTPS J.A.R.V.I.S. backend URL first." }
+        require(accessToken.isNotBlank()) { "Enter the private backend access token." }
         val base = backendUrl.trim().trimEnd('/')
         val endpoint = if (base.endsWith("/chat")) base else "$base/chat"
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
@@ -20,6 +21,7 @@ class AiClient {
             readTimeout = 60000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer $accessToken")
         }
         try {
             val messages = JSONArray()
