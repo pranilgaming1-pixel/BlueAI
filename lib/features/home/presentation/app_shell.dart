@@ -7,6 +7,7 @@ import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit.dart';
 import 'package:whisper_kit/whisper_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:palette_generator/palette_generator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -336,6 +337,19 @@ class _AppShellState extends ConsumerState<AppShell> {
     child: Text(message, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))));
 
 
+  Future<PaletteGenerator?> _paletteFor(MediaItem item) async {
+    final uri = item.artUri;
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) return null;
+    try {
+      return await PaletteGenerator.fromImageProvider(
+        CachedNetworkImageProvider(uri.toString()),
+        maximumColorCount: 16,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _showNowPlaying() async {
     final handler = ref.read(audioHandlerProvider);
     await showModalBottomSheet<void>(
@@ -357,11 +371,16 @@ class _AppShellState extends ConsumerState<AppShell> {
             builder: (context, snapshot) {
               final item = snapshot.data;
               if (item == null) return const SizedBox.shrink();
-              return GlassSurface(
-                radius: 30,
-                blurSigma: 26,
-                padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
-                child: Column(
+              return FutureBuilder<PaletteGenerator?>(
+                future: _paletteFor(item),
+                builder: (context, paletteSnapshot) {
+                  final artworkTint = paletteSnapshot.data?.dominantColor?.color;
+                  return GlassSurface(
+                    radius: 30,
+                    blurSigma: 26,
+                    tint: artworkTint ?? Theme.of(context).colorScheme.surface,
+                    padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
+                    child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
@@ -387,7 +406,17 @@ class _AppShellState extends ConsumerState<AppShell> {
                           BoxShadow(color: const Color(0xFF3987F5).withOpacity(.28), blurRadius: 34, spreadRadius: 2),
                         ],
                       ),
-                      child: const Icon(Icons.graphic_eq_rounded, size: 92, color: Colors.white),
+                      child: item.artUri != null &&
+                              (item.artUri!.scheme == 'https' || item.artUri!.scheme == 'http')
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(28),
+                              child: CachedNetworkImage(
+                                imageUrl: item.artUri.toString(),
+                                fit: BoxFit.cover,
+                                errorWidget: (_, __, ___) => const Icon(Icons.graphic_eq_rounded, size: 92, color: Colors.white),
+                              ),
+                            )
+                          : const Icon(Icons.graphic_eq_rounded, size: 92, color: Colors.white),
                     ),
                     const SizedBox(height: 26),
                     Text(item.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
@@ -429,7 +458,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                       },
                     ),
                   ],
-                ),
+                    ),
+                  );
+                },
               );
             },
           ),
