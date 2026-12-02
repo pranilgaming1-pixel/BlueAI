@@ -228,8 +228,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (!mounted) return;
     showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       sheetAnimationStyle: const AnimationStyle(
-        duration: const Duration(milliseconds: 520),
-        reverseDuration: const Duration(milliseconds: 360),
+        duration: Duration(milliseconds: 520),
+        reverseDuration: Duration(milliseconds: 360),
         curve: Curves.easeOutBack,
         reverseCurve: Curves.easeInCubic,
       ),
@@ -300,14 +300,14 @@ class _AppShellState extends ConsumerState<AppShell> {
       decoration: InputDecoration(hintText: 'Song or artist', prefixIcon: const Icon(Icons.search), filled: true, fillColor: const Color(0xFF172238),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none)),
     )),
-    Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _tracks.isEmpty ? _empty(_error ?? 'Search above') : ListView(children: _tracks.map((t) => _tile(t, _tracks)).toList())),
+    Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _tracks.isEmpty ? _empty(_error ?? 'Search above') : ListView(physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()), children: _tracks.map((t) => _tile(t, _tracks)).toList())),
   ]);
 
   Widget _device() => Column(children: [
     _head('My music', 'Audio saved on your phone'),
     Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: SizedBox(width: double.infinity,
       child: FilledButton.icon(onPressed: _pick, icon: const Icon(Icons.add), label: const Text('Browse device audio')))),
-    Expanded(child: _local.isEmpty ? _empty('Browse your phone and select songs to play them here.') : ListView(children: _local.map((t) => _tile(t, _local)).toList())),
+    Expanded(child: _local.isEmpty ? _empty('Browse your phone and select songs to play them here.') : ListView(physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()), children: _local.map((t) => _tile(t, _local)).toList())),
   ]);
 
   Widget _downloads() => Column(children: [_head('Downloads', 'Offline listening'), Expanded(child: _empty('Imported device tracks are available in My music.'))]);
