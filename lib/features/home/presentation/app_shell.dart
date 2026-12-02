@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../../core/widgets/glass_panel.dart';
 import '../../player/presentation/lyrics_sheet.dart';
 import '../../../core/providers.dart';
@@ -22,7 +23,38 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override void dispose(){_search.dispose();super.dispose();}
   Future<void> _load() async {setState(()=>_loading=true);try{_tracks=await ref.read(musicRepositoryProvider).getFeaturedTracks();if(_tracks.isEmpty)_error='Online catalogue unavailable. Configure a Jamendo client ID.';}catch(_){_error='Could not load online music.';}finally{if(mounted)setState(()=>_loading=false);}}
   Future<void> _searchFor(String q) async {if(q.trim().isEmpty)return _load();setState(()=>_loading=true);try{_tracks=await ref.read(musicRepositoryProvider).searchTracks(q);_error=null;}catch(_){_error='Search failed.';}finally{if(mounted)setState(()=>_loading=false);}}
-  Future<void> _pick() async {try{final r=await FilePicker.platform.pickFiles(type:FileType.audio,allowMultiple:true);if(r==null)return;final added=<MusicTrack>[];for(final f in r.files){final p=f.path;if(p==null||!File(p).existsSync())continue;added.add(MusicTrack(id:'local:$p',title:f.name.replaceAll(RegExp(r'\.[^.]+$'),''),artist:'On this device',streamUrl:'',localPath:p));}if(added.isEmpty){_toast('No accessible audio files selected.');return;}setState((){_local=[..._local,...added.where((t)=>!_local.any((x)=>x.id==t.id))];_tab=2;}); final prefs=await SharedPreferences.getInstance(); await prefs.setStringList('bluetune.local.paths',_local.map((t)=>t.localPath!).toList());}catch(_){_toast('Could not open device audio picker.');}}
+  Future<void> _pick() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true);
+      if (result == null) return;
+      final docs = await getApplicationDocumentsDirectory();
+      final musicDir = Directory('${docs.path}/BlueTuneMusic');
+      await musicDir.create(recursive: true);
+      final added = <MusicTrack>[];
+      for (final picked in result.files) {
+        final source = picked.path;
+        if (source == null || !File(source).existsSync()) continue;
+        final safeName = picked.name.replaceAll(RegExp(r'[^a-zA-Z0-9._ -]'), '_');
+        final destination = '${musicDir.path}/${DateTime.now().microsecondsSinceEpoch}_$safeName';
+        final saved = await File(source).copy(destination);
+        added.add(MusicTrack(
+          id: 'local:${saved.path}',
+          title: picked.name.replaceAll(RegExp(r'\\.[^.]+$'), ''),
+          artist: 'On this device',
+          streamUrl: '',
+          localPath: saved.path,
+        ));
+      }
+      if (added.isEmpty) { _toast('No accessible audio files selected.'); return; }
+      setState(() {
+        _local = [..._local, ...added.where((track) => !_local.any((item) => item.id == track.id))];
+        _tab = 2;
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('bluetune.local.paths', _local.map((track) => track.localPath!).toList());
+      _toast('${added.length} song(s) added to My music.');
+    } catch (_) { _toast('Could not import device audio.'); }
+  }
   void _toast(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   Future<void> _play(MusicTrack t,List<MusicTrack> list) async {try{await ref.read(audioHandlerProvider).playTracks(list,startIndex:list.indexOf(t).clamp(0,list.length-1));}catch(_){_toast('This audio file could not be played.');}}
   @override Widget build(BuildContext context)=>Scaffold(backgroundColor:const Color(0xFF080D18),body:SafeArea(child:Column(children:[Expanded(child:IndexedStack(index:_tab,children:[_home(),_searchPage(),_device(),_downloads()])),_mini()])),bottomNavigationBar:NavigationBar(backgroundColor:const Color(0xFF101A2B),indicatorColor:const Color(0xFF244879),selectedIndex:_tab,onDestinationSelected:(v)=>setState(()=>_tab=v),destinations:const[NavigationDestination(icon:Icon(Icons.home_rounded),label:'Home'),NavigationDestination(icon:Icon(Icons.search),label:'Search'),NavigationDestination(icon:Icon(Icons.phone_android),label:'My music'),NavigationDestination(icon:Icon(Icons.download),label:'Downloads')]));
