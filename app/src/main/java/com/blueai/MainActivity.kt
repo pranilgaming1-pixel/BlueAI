@@ -101,6 +101,7 @@ private fun MusicApp(context: Context) {
   }, context.mainExecutor)
   onDispose { MediaController.releaseFuture(future) }
  }
+ LaunchedEffect(Unit) { libraryPermission.launch(permission) }
  LaunchedEffect(player) {
   while (true) {
    player?.let { position = it.currentPosition.coerceAtLeast(0); duration = it.duration.coerceAtLeast(0); playing = it.isPlaying; title = it.mediaMetadata.title?.toString() ?: title }
