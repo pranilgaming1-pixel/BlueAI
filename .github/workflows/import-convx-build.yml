@@ -60,7 +60,6 @@ jobs:
           License: GNU General Public License v3.0.
           EOF
           mkdir -p .github/workflows
-          find .github/workflows -type f ! -name import-convx-build.yml -delete
           git add -A
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
