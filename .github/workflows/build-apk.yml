@@ -32,6 +32,12 @@ jobs:
           s = p.read_text()
           if 'android.permission.RECORD_AUDIO' not in s:
               s = s.replace('<application', '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n    <application', 1)
+          if 'android.speech.RecognitionService' not in s:
+              queries = '''\\n    <queries>
+                  <intent><action android:name="android.speech.RecognitionService" /></intent>
+                  <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+              </queries>\\n'''
+              s = s.replace('<application', queries + '    <application', 1)
           service = """
                   <service
                       android:name=".NovaAccessibilityService"
