@@ -25,6 +25,8 @@ jobs:
           fetch-depth: 0
 
       - name: Import Convx Android source into this repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -91,6 +93,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --cached --quiet; then
             git commit -m "Replace Flutter app with BlueTune native Convx-based Android player"
+            git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
             git push origin HEAD:native-convx-migration
           fi
 
