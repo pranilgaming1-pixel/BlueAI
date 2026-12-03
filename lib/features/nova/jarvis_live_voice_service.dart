@@ -97,6 +97,7 @@ class JarvisLiveVoiceService {
               final audio = message.data;
               if (audio != null && audio.isNotEmpty) _playPcm(base64Decode(audio));
               if (message.serverContent?.interrupted ?? false) _flushSpeaker();
+              if (message.serverContent?.turnComplete ?? false) onStatus('Live • Listening');
               final calls = message.toolCall?.functionCalls ?? const <FunctionCall>[];
               for (final call in calls) {
                 unawaited(_handleTool(call, onStatus, onError));
