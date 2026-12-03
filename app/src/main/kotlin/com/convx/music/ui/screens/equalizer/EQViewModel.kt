@@ -70,6 +70,13 @@ class EQViewModel(
         }
     }
 
+    /** Applies a conservative output lift; the audio processor caps it at +6 dB. */
+    fun setVolumeBoost(db: Float) {
+        val safeDb = db.coerceIn(0f, 6f)
+        equalizerService.setVolumeBoost(safeDb)
+        _state.update { it.copy(volumeBoostDb = safeDb) }
+    }
+
     /**
      * Clear error message
      */
