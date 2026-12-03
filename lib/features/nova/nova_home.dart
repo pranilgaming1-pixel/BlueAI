@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'jarvis_live_voice_service.dart';
@@ -20,7 +18,6 @@ class _NovaHomeState extends State<NovaHome> with TickerProviderStateMixin {
   static const _cyan = Color(0xFF43E0FF);
   final _bridge = PhoneControlBridge();
   final _input = TextEditingController();
-  final _speech = stt.SpeechToText();
   final _tts = FlutterTts();
   final _liveVoice = JarvisLiveVoiceService();
   bool _apiConfigured = false;
@@ -30,7 +27,6 @@ class _NovaHomeState extends State<NovaHome> with TickerProviderStateMixin {
   String _reply = 'I’m here. What would you like to do?';
   String _heard = '';
   String _status = 'Ready when you are';
-  String _screen = '';
   bool _listening = false, _speaking = false, _busy = false, _liveMode = false, _accessibility = false;
   bool get _active => _listening || _speaking || _busy;
 
@@ -43,7 +39,6 @@ class _NovaHomeState extends State<NovaHome> with TickerProviderStateMixin {
     _tts.setCompletionHandler(() {
       if (!mounted) return;
       setState(() { _speaking = false; _status = _liveMode ? 'Listening for you' : 'Ready when you are'; });
-      if (_liveMode) _restartListening();
     });
     _tts.setCancelHandler(() { if (mounted) setState(() => _speaking = false); });
     _tts.setErrorHandler((_) { if (mounted) setState(() => _speaking = false); });
@@ -54,7 +49,7 @@ class _NovaHomeState extends State<NovaHome> with TickerProviderStateMixin {
   Future<void> _refreshPermission() async {
     try { final enabled = await _bridge.isAccessibilityEnabled(); if (mounted) setState(() => _accessibility = enabled); } catch (_) {}
   }
-  @override void dispose() { _orb.dispose(); _rings.dispose(); _input.dispose(); _speech.stop(); _tts.stop(); _liveVoice.dispose(); super.dispose(); }
+  @override void dispose() { _orb.dispose(); _rings.dispose(); _input.dispose(); _tts.stop(); _liveVoice.dispose(); super.dispose(); }
 
   Future<void> _toggleLive() async {
     if (_liveMode) { await _endLive(); return; }
@@ -74,7 +69,6 @@ class _NovaHomeState extends State<NovaHome> with TickerProviderStateMixin {
   Future<void> _endLive() async {
     await _liveVoice.disconnect();
     if (mounted) setState(() { _liveMode = false; _listening = false; _speaking = false; _connecting = false; _status = 'Live conversation ended'; });
-    await _speech.stop();
     await _tts.stop();
   }
 
@@ -100,54 +94,6 @@ class _NovaHomeState extends State<NovaHome> with TickerProviderStateMixin {
     ));
     controller.dispose();
   }
-  Future<void> _beginListening() async {
-    if (!_liveMode || _busy || _speaking || !mounted) return;
-    final available = await _speech.initialize(
-      onStatus: (s) {
-        if (!mounted) return;
-        if (s == 'done' || s == 'notListening') {
-          setState(() => _listening = false);
-          if (_liveMode && !_busy && !_speaking) _restartListening();
-        }
-      },
-      onError: (_) {
-        if (!mounted) return;
-        setState(() { _listening = false; _status = 'Microphone unavailable'; });
-      },
-    );
-    if (!available) {
-      if (mounted) setState(() { _liveMode = false; _status = 'Allow microphone access to start Live'; });
-      return;
-    }
-    if (!mounted || !_liveMode) return;
-    setState(() { _listening = true; _status = 'Listening'; });
-    await _speech.listen(
-      onResult: (result) {
-        if (!mounted) return;
-        setState(() => _heard = result.recognizedWords);
-        if (result.finalResult && result.recognizedWords.trim().isNotEmpty) {
-          _speech.stop();
-          setState(() => _listening = false);
-          _execute(result.recognizedWords);
-        }
-      },
-      listenFor: const Duration(seconds: 45),
-      pauseFor: const Duration(seconds: 5),
-      partialResults: true,
-      cancelOnError: false,
-    );
-  }
-  void _restartListening() {
-    Future.delayed(const Duration(milliseconds: 550), () {
-      if (mounted && _liveMode && !_busy && !_speaking && !_listening) _beginListening();
-    });
-  }
-  Future<void> _manualMic() async {
-    if (_liveMode) { await _endLive(); return; }
-    setState(() => _liveMode = true);
-    await _beginListening();
-  }
-
   Future<void> _say(String value) async {
     if (!mounted) return;
     setState(() { _reply = value; _status = 'Speaking'; _speaking = true; });
@@ -170,7 +116,6 @@ class _NovaHomeState extends State<NovaHome> with TickerProviderStateMixin {
           await _refreshPermission();
         } else {
           final summary = await _bridge.getScreenSummary();
-          _screen = summary;
           await _say(summary.isEmpty ? 'I cannot see readable text on the current screen.' : summary.length > 700 ? summary.substring(0, 700) : summary);
         }
       } else if (lower.contains('accessibility') || lower.contains('screen permission')) {
