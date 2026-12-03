@@ -1,23 +1,20 @@
-# BlueTune
+# BlueTune — Android music player
 
-BlueTune is migrating to a Flutter-based, cross-platform free music player.
+BlueTune is a native Android music player based on [Convx](https://github.com/cosmictaserdev-creator/Convx), using Kotlin, Jetpack Compose and AndroidX Media3.
 
-## Foundation
-- Flutter app for Android and iOS
-- Riverpod dependency injection
-- just_audio + audio_service background playback foundation
-- Jamendo repository for legal open-licence music discovery
-- Download manager with temporary-file validation
-- Dark music-player navigation and mini-player
+The upstream Convx source, GPL-3.0 license, NOTICE and third-party attribution files are retained. BlueTune is a modified derivative; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-## Jamendo setup
-Create an application at https://developer.jamendo.com/ and run:
+## Build
 
-```sh
-flutter run --dart-define=JAMENDO_CLIENT_ID=YOUR_CLIENT_ID
+Requires JDK 21, Android SDK 37, NDK 27.0.12077973 and CMake 3.22.1.
+
+```bash
+./gradlew :app:assembleUniversalFossDebug
 ```
 
-A mobile client ID is visible in the app binary and must not be treated as a secret.
+The universal FOSS debug APK supports 64-bit ARM and x86_64 devices. The GitHub Actions workflow builds and uploads the APK for each migration-branch update.
 
-## Legal use
-Streaming is intended for tracks available under their applicable Jamendo licences. The app must show artist and licence credits. It does not scrape Spotify or YouTube.
+## Upstream
+
+Original project: https://github.com/cosmictaserdev-creator/Convx
+License: GNU General Public License v3.0.

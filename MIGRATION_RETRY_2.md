@@ -1,1 +1,0 @@
-Trigger source sync using rsync that excludes the upstream .git directory.
