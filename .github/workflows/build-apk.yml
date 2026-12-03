@@ -2,7 +2,7 @@ name: Build BlueTune Flutter APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, nova-ai-phone-foundation]
 concurrency:
   group: bluetune-flutter-build-${{ github.ref }}
   cancel-in-progress: true
@@ -45,7 +45,7 @@ jobs:
                   </service>
           """
           if ".NovaAccessibilityService" not in s:
-              s = s.replace("</application>", service + "\\n    </application>", 1)
+              s = s.replace("</application>", service + "\n    </application>", 1)
           p.write_text(s)
           print("Installed NOVA accessibility service in generated Android project.")
           PY
