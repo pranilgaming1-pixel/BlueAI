@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import com.convx.music.ui.ios.compat.AlertDialog
 import com.convx.music.ui.ios.compat.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Slider
 import com.convx.music.ui.ios.compat.Icon
 import com.convx.music.ui.ios.compat.IconButton
 import com.convx.music.ui.ios.compat.ListItem
@@ -128,6 +129,8 @@ fun EqScreen(
     EqScreenContent(
         profiles = state.profiles,
         activeProfileId = state.activeProfileId,
+        volumeBoostDb = state.volumeBoostDb,
+        onVolumeBoostChanged = viewModel::setVolumeBoost,
         onProfileSelected = { viewModel.selectProfile(it) },
         onImportCustomEQ = {
             // Launch file picker for .txt files
@@ -202,6 +205,8 @@ fun EqScreen(
 private fun EqScreenContent(
     profiles: List<SavedEQProfile>,
     activeProfileId: String?,
+    volumeBoostDb: Float,
+    onVolumeBoostChanged: (Float) -> Unit,
     onProfileSelected: (String?) -> Unit,
     onImportCustomEQ: () -> Unit,
     onOpenSystemEqualizer: () -> Unit,
@@ -251,6 +256,40 @@ private fun EqScreenContent(
                         SymbolIcon(symbol = sf("SFSliderHorizontal3"), contentDescription = stringResource(R.string.system_equalizer))
                     }
                 }
+            }
+
+            // BlueTune output lift. Kept conservative and soft-clipped in the audio processor.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Volume boost",
+                        style = AppTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = "+${String.format(java.util.Locale.US, "%.1f", volumeBoostDb)} dB",
+                        style = AppTheme.typography.labelMedium,
+                        color = AppTheme.colorScheme.primary
+                    )
+                }
+                Slider(
+                    value = volumeBoostDb,
+                    onValueChange = onVolumeBoostChanged,
+                    valueRange = 0f..6f,
+                    steps = 11
+                )
+                Text(
+                    text = "Use a modest boost and keep listening volume comfortable.",
+                    style = AppTheme.typography.bodySmall,
+                    color = AppTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // Profile list
