@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,6 +50,22 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Restore upstream core module omitted by the upstream ignore rule
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/cosmictaserdev-creator/Convx.git /tmp/convx
+          mkdir -p core
+          cp -a /tmp/convx/core/. core/
+          git add -f core
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Restore upstream Convx core modules"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
       - name: Build universal FOSS debug APK
