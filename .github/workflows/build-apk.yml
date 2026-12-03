@@ -32,12 +32,12 @@ jobs:
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           if 'android.permission.RECORD_AUDIO' not in s:
-              s = s.replace('<application', '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n    <application', 1)
+              s = s.replace('<application', '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application', 1)
           if 'android.speech.RecognitionService' not in s:
-              queries = '''\\n    <queries>
+              queries = '''\n    <queries>
                   <intent><action android:name="android.speech.RecognitionService" /></intent>
                   <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
-              </queries>\\n'''
+              </queries>\n'''
               s = s.replace('<application', queries + '    <application', 1)
           service = """
                   <service
@@ -54,7 +54,7 @@ jobs:
                   </service>
           """
           if ".NovaAccessibilityService" not in s:
-              s = s.replace("</application>", service + "\\n    </application>", 1)
+              s = s.replace("</application>", service + "\n    </application>", 1)
           p.write_text(s)
           strings_file = Path("android/app/src/main/AndroidManifest.xml").parent / "res/values/strings.xml"
           if strings_file.exists():
@@ -78,7 +78,7 @@ jobs:
               <uses-permission android:name="android.permission.WAKE_LOCK" />
           '''
           if "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in s:
-              s = s.replace("<application", additions + "\\n    <application", 1)
+              s = s.replace("<application", additions + "\n    <application", 1)
           service = '''
                   <service
                       android:name="com.ryanheise.audioservice.AudioService"
@@ -97,7 +97,7 @@ jobs:
                   </receiver>
           '''
           if "com.ryanheise.audioservice.AudioService" not in s:
-              s = s.replace("</application>", service + "\\n    </application>", 1)
+              s = s.replace("</application>", service + "\n    </application>", 1)
           p.write_text(s)
           print("Configured Android media playback service.")
           PY
@@ -114,24 +114,24 @@ jobs:
               raise SystemExit("on_audio_query_android Gradle file was not found")
           for gradle in matches:
               text = gradle.read_text()
-              text, sdk_count = re.subn(r'compileSdkVersion\\s+\\d+', 'compileSdkVersion 35', text)
+              text, sdk_count = re.subn(r'compileSdkVersion\s+\d+', 'compileSdkVersion 35', text)
               if sdk_count == 0:
-                  text, sdk_count = re.subn(r'android\\s*\\{', 'android {\\n    compileSdkVersion 35', text, count=1)
+                  text, sdk_count = re.subn(r'android\s*\{', 'android {\n    compileSdkVersion 35', text, count=1)
               if sdk_count == 0:
                   raise SystemExit(f"Could not set compileSdk 35 in {gradle}")
-              if not re.search(r'namespace\\s+[\\'"]', text):
+              if not re.search(r'namespace\s+[\'"]', text):
                   manifest = gradle.parent / "src/main/AndroidManifest.xml"
                   if not manifest.exists():
                       raise SystemExit(f"Android manifest missing: {manifest}")
-                  match = re.search(r'<manifest[^>]*package=[\\'"]([^\\'"]+)', manifest.read_text())
+                  match = re.search(r'<manifest[^>]*package=[\'"]([^\'"]+)', manifest.read_text())
                   if not match:
                       raise SystemExit(f"Could not read package from {manifest}")
                   namespace = match.group(1)
-                  updated, count = re.subn(r'android\\s*\\{', 'android {\\n    namespace "' + namespace + '"', text, count=1)
+                  updated, count = re.subn(r'android\s*\{', 'android {\n    namespace "' + namespace + '"', text, count=1)
                   if count != 1:
                       raise SystemExit(f"Could not insert namespace in {gradle}")
                   text = updated
-              kotlin_fix = '\\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\\n    kotlinOptions { jvmTarget = "11" }\\n}\\n'
+              kotlin_fix = '\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\n    kotlinOptions { jvmTarget = "11" }\n}\n'
               if 'jvmTarget = "11"' not in text:
                   text += kotlin_fix
               gradle.write_text(text)
