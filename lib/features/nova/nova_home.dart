@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -10,161 +11,225 @@ class NovaHome extends StatefulWidget {
   @override State<NovaHome> createState() => _NovaHomeState();
 }
 
-class _NovaHomeState extends State<NovaHome> with SingleTickerProviderStateMixin {
+class _NovaHomeState extends State<NovaHome> with TickerProviderStateMixin {
   static const _channel = MethodChannel('nova/phone_control');
+  static const _blue = Color(0xFF66B8FF);
+  static const _cyan = Color(0xFF43E0FF);
   final _bridge = PhoneControlBridge();
   final _input = TextEditingController();
   final _speech = stt.SpeechToText();
   final _tts = FlutterTts();
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat(reverse: true);
-  String _reply = 'Hello. I’m NOVA. What can I help you do?';
-  String _status = 'Your personal AI assistant';
+  late final AnimationController _orb = AnimationController(vsync: this, duration: const Duration(milliseconds: 1900))..repeat(reverse: true);
+  late final AnimationController _rings = AnimationController(vsync: this, duration: const Duration(seconds: 7))..repeat();
+  String _reply = 'I’m here. What would you like to do?';
+  String _heard = '';
+  String _status = 'Ready when you are';
   String _screen = '';
-  bool _listening = false;
-  bool _busy = false;
-  bool _accessibility = false;
+  bool _listening = false, _speaking = false, _busy = false, _liveMode = false, _accessibility = false;
+  bool get _active => _listening || _speaking || _busy;
 
   @override void initState() { super.initState(); _setup(); }
   Future<void> _setup() async {
     await _tts.setLanguage('en-GB');
     await _tts.setSpeechRate(0.46);
+    await _tts.setPitch(1.0);
+    _tts.setStartHandler(() { if (mounted) setState(() { _speaking = true; _listening = false; _status = 'Speaking'; }); });
+    _tts.setCompletionHandler(() {
+      if (!mounted) return;
+      setState(() { _speaking = false; _status = _liveMode ? 'Listening for you' : 'Ready when you are'; });
+      if (_liveMode) _restartListening();
+    });
+    _tts.setCancelHandler(() { if (mounted) setState(() => _speaking = false); });
+    _tts.setErrorHandler((_) { if (mounted) setState(() => _speaking = false); });
     await _refreshPermission();
   }
   Future<void> _refreshPermission() async {
-    final enabled = await _bridge.isAccessibilityEnabled();
-    if (mounted) setState(() => _accessibility = enabled);
+    try { final enabled = await _bridge.isAccessibilityEnabled(); if (mounted) setState(() => _accessibility = enabled); } catch (_) {}
   }
-  @override void dispose() { _pulse.dispose(); _input.dispose(); _speech.stop(); _tts.stop(); super.dispose(); }
+  @override void dispose() { _orb.dispose(); _rings.dispose(); _input.dispose(); _speech.stop(); _tts.stop(); super.dispose(); }
 
-  Future<void> _listen() async {
-    if (_listening) { await _speech.stop(); if (mounted) setState(() => _listening = false); return; }
-    final available = await _speech.initialize(onStatus: (s) { if (s == 'done' || s == 'notListening') { if (mounted) setState(() => _listening = false); } }, onError: (_) { if (mounted) setState(() { _listening = false; _status = 'Voice recognition unavailable'; }); });
-    if (!available) { _message('Voice recognition is not available. Check microphone permission and try again.'); return; }
-    if (mounted) setState(() { _listening = true; _status = 'Listening…'; });
-    await _speech.listen(onResult: (result) {
-      if (mounted) setState(() => _input.text = result.recognizedWords);
-      if (result.finalResult) { _listenDone(result.recognizedWords); }
-    }, listenFor: const Duration(seconds: 20), pauseFor: const Duration(seconds: 3));
+  Future<void> _toggleLive() async {
+    if (_liveMode) { await _endLive(); return; }
+    setState(() { _liveMode = true; _heard = ''; _status = 'Starting live conversation…'; });
+    await _tts.stop();
+    await _beginListening();
   }
-  Future<void> _listenDone(String words) async {
-    if (mounted) setState(() => _listening = false);
-    if (words.trim().isNotEmpty) await _execute(words);
+  Future<void> _endLive() async {
+    setState(() { _liveMode = false; _listening = false; _speaking = false; _status = 'Live conversation ended'; });
+    await _speech.stop();
+    await _tts.stop();
+  }
+  Future<void> _beginListening() async {
+    if (!_liveMode || _busy || _speaking || !mounted) return;
+    final available = await _speech.initialize(
+      onStatus: (s) {
+        if (!mounted) return;
+        if (s == 'done' || s == 'notListening') {
+          setState(() => _listening = false);
+          if (_liveMode && !_busy && !_speaking) _restartListening();
+        }
+      },
+      onError: (_) {
+        if (!mounted) return;
+        setState(() { _listening = false; _status = 'Microphone unavailable'; });
+      },
+    );
+    if (!available) {
+      if (mounted) setState(() { _liveMode = false; _status = 'Allow microphone access to start Live'; });
+      return;
+    }
+    if (!mounted || !_liveMode) return;
+    setState(() { _listening = true; _status = 'Listening'; });
+    await _speech.listen(
+      onResult: (result) {
+        if (!mounted) return;
+        setState(() => _heard = result.recognizedWords);
+        if (result.finalResult && result.recognizedWords.trim().isNotEmpty) {
+          _speech.stop();
+          setState(() => _listening = false);
+          _execute(result.recognizedWords);
+        }
+      },
+      listenFor: const Duration(seconds: 45),
+      pauseFor: const Duration(seconds: 5),
+      partialResults: true,
+      cancelOnError: false,
+    );
+  }
+  void _restartListening() {
+    Future.delayed(const Duration(milliseconds: 550), () {
+      if (mounted && _liveMode && !_busy && !_speaking && !_listening) _beginListening();
+    });
+  }
+  Future<void> _manualMic() async {
+    if (_liveMode) { await _endLive(); return; }
+    setState(() => _liveMode = true);
+    await _beginListening();
   }
 
-  void _message(String value) {
+  Future<void> _say(String value) async {
     if (!mounted) return;
-    setState(() { _reply = value; _status = 'Ready'; });
-    _tts.speak(value);
+    setState(() { _reply = value; _status = 'Speaking'; _speaking = true; });
+    await _tts.stop();
+    await _tts.speak(value);
+    if (!_liveMode && mounted) setState(() { _speaking = false; _status = 'Ready when you are'; });
   }
 
   Future<void> _execute([String? command]) async {
-    final text = (command ?? _input.text).trim();
-    if (text.isEmpty || _busy) return;
+    final words = (command ?? _input.text).trim();
+    if (words.isEmpty || _busy) return;
     FocusScope.of(context).unfocus();
-    setState(() { _busy = true; _status = 'Thinking…'; });
+    setState(() { _busy = true; _status = 'Thinking'; _heard = words; _input.clear(); });
     try {
-      final lower = text.toLowerCase();
+      final lower = words.toLowerCase();
       if (lower.contains('what is on my screen') || lower.contains('read my screen') || lower.contains('understand my screen')) {
         if (!_accessibility) {
-          _message('Please enable NOVA screen awareness first. I’ll open the accessibility settings.');
+          await _say('Screen awareness is off. I’ll open Android accessibility settings. Enable JARVIS only if you want me to read visible screen text.');
           await _bridge.openAccessibilitySettings();
           await _refreshPermission();
         } else {
           final summary = await _bridge.getScreenSummary();
-          setState(() => _screen = summary);
-          _message(summary.length > 700 ? summary.substring(0, 700) : summary);
+          _screen = summary;
+          await _say(summary.isEmpty ? 'I cannot see readable text on the current screen.' : summary.length > 700 ? summary.substring(0, 700) : summary);
         }
       } else if (lower.contains('accessibility') || lower.contains('screen permission')) {
         await _bridge.openAccessibilitySettings();
-        _message('Android accessibility settings are open. Enable NOVA only if you want screen reading.');
+        await _say('Android accessibility settings are open. Enable JARVIS only if you want screen reading.');
       } else if (lower.contains('open settings')) {
-        await _channel.invokeMethod('openSystemFeature', {'feature': 'settings'});
-        _message('Opening Settings.');
+        await _channel.invokeMethod('openSystemFeature', {'feature': 'settings'}); await _say('Opening Settings.');
       } else if (lower.contains('open camera')) {
-        await _channel.invokeMethod('openSystemFeature', {'feature': 'camera'});
-        _message('Opening Camera.');
+        await _channel.invokeMethod('openSystemFeature', {'feature': 'camera'}); await _say('Opening Camera.');
       } else if (lower.contains('open wifi') || lower.contains('wifi settings')) {
-        await _channel.invokeMethod('openSystemFeature', {'feature': 'wifi'});
-        _message('Opening Wi-Fi settings.');
+        await _channel.invokeMethod('openSystemFeature', {'feature': 'wifi'}); await _say('Opening Wi-Fi settings.');
       } else if (lower.contains('open bluetooth') || lower.contains('bluetooth settings')) {
-        await _channel.invokeMethod('openSystemFeature', {'feature': 'bluetooth'});
-        _message('Opening Bluetooth settings.');
+        await _channel.invokeMethod('openSystemFeature', {'feature': 'bluetooth'}); await _say('Opening Bluetooth settings.');
       } else if (lower.contains('open browser') || lower.contains('open internet')) {
-        await _channel.invokeMethod('openSystemFeature', {'feature': 'browser'});
-        _message('Opening your browser.');
+        await _channel.invokeMethod('openSystemFeature', {'feature': 'browser'}); await _say('Opening your browser.');
       } else if (lower.contains('open youtube')) {
-        await _channel.invokeMethod('openApp', {'packageName': 'com.google.android.youtube'});
-        _message('Opening YouTube if it is installed.');
+        await _channel.invokeMethod('openApp', {'packageName': 'com.google.android.youtube'}); await _say('Opening YouTube.');
       } else if (lower.contains('open maps')) {
-        await _channel.invokeMethod('openApp', {'packageName': 'com.google.android.apps.maps'});
-        _message('Opening Maps if it is installed.');
+        await _channel.invokeMethod('openApp', {'packageName': 'com.google.android.apps.maps'}); await _say('Opening Maps.');
       } else if (lower.contains('open gmail')) {
-        await _channel.invokeMethod('openApp', {'packageName': 'com.google.android.gm'});
-        _message('Opening Gmail if it is installed.');
+        await _channel.invokeMethod('openApp', {'packageName': 'com.google.android.gm'}); await _say('Opening Gmail.');
       } else if (lower.contains('open messages')) {
-        await _channel.invokeMethod('openSystemFeature', {'feature': 'messages'});
-        _message('Opening Messages.');
+        await _channel.invokeMethod('openSystemFeature', {'feature': 'messages'}); await _say('Opening Messages.');
       } else if (lower.contains('open phone') || lower.contains('open dialer')) {
-        await _channel.invokeMethod('openSystemFeature', {'feature': 'phone'});
-        _message('Opening the phone app.');
+        await _channel.invokeMethod('openSystemFeature', {'feature': 'phone'}); await _say('Opening the phone app.');
       } else if (lower.contains('time')) {
-        final now = TimeOfDay.now();
-        _message('The time is ${now.format(context)}.');
+        await _say('The time is ${TimeOfDay.now().format(context)}.');
       } else if (lower.contains('battery')) {
         final level = await _channel.invokeMethod<int>('getBatteryLevel');
-        _message(level == null ? 'I could not read the battery level.' : 'Your battery is at $level percent.');
+        await _say(level == null ? 'I could not read the battery level.' : 'Your battery is at $level percent.');
       } else {
-        _message('I can open Settings, Camera, Wi-Fi, Bluetooth, Browser, Phone, Messages, YouTube, Maps and Gmail. I can also read visible screen labels when you enable screen awareness. More AI reasoning and app actions are being added.');
+        await _say('I can open your phone settings and supported apps, check the battery and time, and read visible screen text when you enable screen awareness. General AI conversation needs an AI model connection, which is not configured in this build yet.');
       }
     } on PlatformException catch (e) {
-      _message(e.message ?? 'Android could not complete that action.');
+      await _say(e.message ?? 'Android could not complete that action.');
     } catch (_) {
-      _message('I could not complete that request. Please check the required Android permission.');
+      await _say('I could not complete that request. Please check the required Android permission.');
     } finally {
-      if (mounted) setState(() { _busy = false; _status = 'Ready when you are'; });
+      if (mounted) { setState(() { _busy = false; if (!_speaking && !_listening) _status = _liveMode ? 'Listening for you' : 'Ready when you are'; }); if (_liveMode && !_speaking) _restartListening(); }
     }
   }
 
   @override Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF070D19),
-    body: SafeArea(child: Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(22, 16, 22, 10), child: Row(children: [
-        Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFF153C70), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.auto_awesome, color: Color(0xFF8DC5FF))),
-        const SizedBox(width: 12),
-        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('NOVA AI', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 2, fontSize: 17)),
-          Text('YOUR ANDROID AI ASSISTANT', style: TextStyle(color: Color(0xFF7896BE), fontSize: 9, letterSpacing: 1.4)),
+    backgroundColor: const Color(0xFF050B16),
+    body: Stack(children: [
+      const Positioned(top: -150, left: -110, child: _GlowBlob(color: Color(0xFF124E91), size: 330)),
+      const Positioned(bottom: -180, right: -100, child: _GlowBlob(color: Color(0xFF073B65), size: 350)),
+      SafeArea(child: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(22, 14, 18, 8), child: Row(children: [
+          Container(width: 42, height: 42, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _blue.withOpacity(.55)), color: const Color(0xFF102A49)), child: const Icon(Icons.blur_on_rounded, color: _blue, size: 25)),
+          const SizedBox(width: 12),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('J.A.R.V.I.S.', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 2.3)),
+            Text('PERSONAL AI', style: TextStyle(color: Color(0xFF83A9CF), fontSize: 9, letterSpacing: 2.1)),
+          ])),
+          IconButton(onPressed: _refreshPermission, icon: Icon(_accessibility ? Icons.visibility : Icons.visibility_off_outlined, color: _accessibility ? _cyan : const Color(0xFF8297B2)), tooltip: 'Screen awareness permission'),
         ])),
-        IconButton(onPressed: _refreshPermission, icon: const Icon(Icons.shield_outlined, color: Color(0xFF8DC5FF)), tooltip: 'Refresh permissions'),
+        const Spacer(flex: 2),
+        SizedBox(width: 280, height: 280, child: AnimatedBuilder(animation: Listenable.merge([_orb, _rings]), builder: (_, __) {
+          final v = _orb.value;
+          return Stack(alignment: Alignment.center, children: [
+            Transform.rotate(angle: _rings.value * 6.283, child: Container(width: 258, height: 258, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _blue.withOpacity(.10), width: 1), gradient: SweepGradient(colors: [Colors.transparent, _cyan.withOpacity(.16), Colors.transparent, _blue.withOpacity(.10), Colors.transparent])))),
+            Container(width: 220 + v * 13, height: 220 + v * 13, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _blue.withOpacity(.13 + v * .10)), boxShadow: [BoxShadow(color: _blue.withOpacity(_active ? .18 + v * .13 : .10), blurRadius: 45 + v * 24, spreadRadius: 5 + v * 5)])),
+            Container(width: 174 + v * (_active ? 20 : 8), height: 174 + v * (_active ? 20 : 8), decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [const Color(0xFFB8E9FF), const Color(0xFF4CAFFF), const Color(0xFF1761B9), const Color(0xFF0B2445)], stops: const [0, .22, .62, 1]), boxShadow: [BoxShadow(color: _cyan.withOpacity(.24), blurRadius: 38, spreadRadius: 3)])),
+            Icon(_speaking ? Icons.graphic_eq_rounded : _listening ? Icons.multitrack_audio_rounded : Icons.auto_awesome_rounded, color: Colors.white, size: 66),
+          ]);
+        })),
+        const SizedBox(height: 18),
+        Text(_listening ? 'I’M LISTENING' : _speaking ? 'JARVIS IS SPEAKING' : _busy ? 'THINKING' : 'J.A.R.V.I.S.', style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: 2.8)),
+        const SizedBox(height: 8),
+        Text(_status, style: const TextStyle(color: Color(0xFF8DA9C8), fontSize: 13)),
+        const Spacer(),
+        if (_heard.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: Text('“$_heard”', maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFB6CDE5), fontSize: 13, height: 1.45))),
+        Padding(padding: const EdgeInsets.fromLTRB(24, 12, 24, 12), child: ClipRRect(borderRadius: BorderRadius.circular(24), child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 17), decoration: BoxDecoration(color: const Color(0xFF13243A).withOpacity(.76), borderRadius: BorderRadius.circular(24), border: Border.all(color: _blue.withOpacity(.20))), child: Text(_reply, textAlign: TextAlign.center, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE1F0FF), fontSize: 14, height: 1.5))))),
+        const SizedBox(height: 14),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          _smallControl(Icons.keyboard_rounded, 'Type', () => _showTextInput()),
+          const SizedBox(width: 28),
+          GestureDetector(onTap: _toggleLive, child: AnimatedContainer(duration: const Duration(milliseconds: 250), width: 78, height: 78, decoration: BoxDecoration(shape: BoxShape.circle, color: _liveMode ? const Color(0xFFB63D58) : const Color(0xFF1675D1), border: Border.all(color: Colors.white.withOpacity(.28), width: 1.5), boxShadow: [BoxShadow(color: (_liveMode ? const Color(0xFFFF476D) : _blue).withOpacity(.35), blurRadius: 25, spreadRadius: 2)]), child: Icon(_liveMode ? Icons.call_end_rounded : Icons.mic_rounded, color: Colors.white, size: 31))),
+          const SizedBox(width: 28),
+          _smallControl(Icons.stop_circle_outlined, 'End', _endLive),
+        ]),
+        const SizedBox(height: 10),
+        Text(_liveMode ? 'LIVE CONVERSATION  •  TAP RED TO END' : 'TAP THE MIC TO START TALKING', style: const TextStyle(color: Color(0xFF6485A9), fontSize: 9, letterSpacing: 1.5)),
+        const SizedBox(height: 24),
       ])),
-      const Spacer(),
-      AnimatedBuilder(animation: _pulse, builder: (_, __) {
-        final scale = 1 + _pulse.value * (_listening ? .12 : .035);
-        return Transform.scale(scale: scale, child: Container(width: 190, height: 190, decoration: BoxDecoration(shape: BoxShape.circle, gradient: const RadialGradient(colors: [Color(0xFF79C2FF), Color(0xFF236CC6), Color(0xFF102341)]), boxShadow: [BoxShadow(color: const Color(0xFF268BFF).withOpacity(.12 + _pulse.value * .17), blurRadius: 35 + _pulse.value * 25, spreadRadius: 4 + _pulse.value * 7)]), child: const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 88)));
-      }),
-      const SizedBox(height: 28),
-      Text(_listening ? 'I’M LISTENING' : _busy ? 'WORKING' : 'NOVA', style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w700, letterSpacing: 3)),
-      const SizedBox(height: 7),
-      Text(_status, style: const TextStyle(color: Color(0xFF8BA8CE), fontSize: 13)),
-      const SizedBox(height: 24),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 22), child: Container(width: double.infinity, padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: const Color(0xFF101C30), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF24466F))), child: Text(_reply, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFD8E9FF), fontSize: 14, height: 1.5)))),
-      if (_screen.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(22, 10, 22, 0), child: Text(_screen, maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF7896BE), fontSize: 10))),
-      const Spacer(),
-      Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 10), child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-        _quick('Open settings', Icons.settings),
-        _quick('Open camera', Icons.camera_alt),
-        _quick('Battery', Icons.battery_full),
-        _quick('Read my screen', Icons.visibility),
-      ])),
-      Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 18), child: Row(children: [
-        Expanded(child: TextField(controller: _input, style: const TextStyle(color: Colors.white), textInputAction: TextInputAction.send, onSubmitted: (_) => _execute(), decoration: InputDecoration(hintText: 'Ask NOVA to do something…', hintStyle: const TextStyle(color: Color(0xFF7087A7)), filled: true, fillColor: const Color(0xFF14243B), border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none), contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)))),
-        const SizedBox(width: 8),
-        IconButton.filled(onPressed: _busy ? null : _execute, style: IconButton.styleFrom(backgroundColor: const Color(0xFF2878D8), foregroundColor: Colors.white), icon: const Icon(Icons.arrow_upward)),
-        const SizedBox(width: 5),
-        GestureDetector(onTap: _listen, child: AnimatedContainer(duration: const Duration(milliseconds: 220), width: 52, height: 52, decoration: BoxDecoration(shape: BoxShape.circle, color: _listening ? const Color(0xFFB33C56) : const Color(0xFF2878D8), boxShadow: [BoxShadow(color: const Color(0xFF2878D8).withOpacity(.25), blurRadius: 16)]), child: Icon(_listening ? Icons.stop : Icons.mic, color: Colors.white))),
-      ])),
-    ])),
+    ]),
   );
 
-  Widget _quick(String label, IconData icon) => ActionChip(avatar: Icon(icon, size: 15, color: const Color(0xFF9BCBFF)), label: Text(label, style: const TextStyle(color: Color(0xFFD9E9FF), fontSize: 11)), backgroundColor: const Color(0xFF14243B), side: const BorderSide(color: Color(0xFF29496F)), onPressed: () => _execute(label));
+  Widget _smallControl(IconData icon, String label, VoidCallback action) => InkWell(onTap: action, borderRadius: BorderRadius.circular(18), child: SizedBox(width: 58, child: Column(children: [Icon(icon, color: const Color(0xFF9DB9D8), size: 23), const SizedBox(height: 6), Text(label, style: const TextStyle(color: Color(0xFF8DA9C8), fontSize: 10))])));
+  Future<void> _showTextInput() async {
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: const Color(0xFF101F34), shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))), builder: (ctx) => Padding(padding: EdgeInsets.fromLTRB(20, 22, 20, MediaQuery.of(ctx).viewInsets.bottom + 24), child: Row(children: [
+      Expanded(child: TextField(controller: _input, autofocus: true, style: const TextStyle(color: Colors.white), onSubmitted: (_) { Navigator.pop(ctx); _execute(); }, decoration: InputDecoration(hintText: 'Message JARVIS…', hintStyle: const TextStyle(color: Color(0xFF8299B5)), filled: true, fillColor: const Color(0xFF1A304C), border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none)))),
+      const SizedBox(width: 10), IconButton.filled(onPressed: () { Navigator.pop(ctx); _execute(); }, icon: const Icon(Icons.arrow_upward), style: IconButton.styleFrom(backgroundColor: const Color(0xFF1675D1))),
+    ])));
+  }
+}
+
+class _GlowBlob extends StatelessWidget {
+  final Color color; final double size;
+  const _GlowBlob({required this.color, required this.size});
+  @override Widget build(BuildContext context) => IgnorePointer(child: ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 55, sigmaY: 55), child: Container(width: size, height: size, decoration: BoxDecoration(shape: BoxShape.circle, color: color.withOpacity(.28)))));
 }
