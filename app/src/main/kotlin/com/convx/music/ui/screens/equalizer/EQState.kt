@@ -8,6 +8,7 @@ import com.convx.music.eq.data.SavedEQProfile
 data class EQState(
     val profiles: List<SavedEQProfile> = emptyList(),
     val activeProfileId: String? = null,
+    val volumeBoostDb: Float = 0f,
     val importStatus: String? = null,
     val error: String? = null
 )
