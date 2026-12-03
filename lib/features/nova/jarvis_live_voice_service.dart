@@ -94,6 +94,8 @@ class JarvisLiveVoiceService {
             onMessage: (message) {
               final text = message.text;
               if (text != null && text.trim().isNotEmpty) onText(text.trim());
+              final audio = message.data;
+              if (audio != null && audio.isNotEmpty) _playPcm(base64Decode(audio));
               if (message.serverContent?.interrupted ?? false) _flushSpeaker();
               final calls = message.toolCall?.functionCalls ?? const <FunctionCall>[];
               for (final call in calls) {
@@ -179,6 +181,21 @@ class JarvisLiveVoiceService {
 
   void sendText(String text) {
     if (isConnected && text.trim().isNotEmpty) _session!.sendText(text.trim());
+  }
+
+  void _playPcm(Uint8List pcm) {
+    if (!_soloudReady) return;
+    _speaker ??= SoLoud.instance.setBufferStream(
+      sampleRate: 24000,
+      channels: Channels.mono,
+      format: BufferType.s16le,
+      bufferingType: BufferingType.released,
+    );
+    final source = _speaker!;
+    if (SoLoud.instance.getActiveVoiceCount() == 0) {
+      SoLoud.instance.play(source);
+    }
+    SoLoud.instance.addAudioDataStream(source, pcm);
   }
 
   void _flushSpeaker() {
