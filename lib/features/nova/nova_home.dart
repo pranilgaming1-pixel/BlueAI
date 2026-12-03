@@ -63,8 +63,8 @@ class _NovaHomeState extends State<NovaHome> with TickerProviderStateMixin {
     await _tts.stop();
     try {
       await _liveVoice.connect(
-        onText: (text) { if (mounted) setState(() { _reply = text; _status = 'JARVIS is responding'; }); },
-        onStatus: (status) { if (mounted) setState(() { _status = status; _connecting = false; }); },
+        onText: (text) { if (mounted) setState(() { _reply = text; _speaking = true; _listening = false; _status = 'JARVIS is responding'; }); },
+        onStatus: (status) { if (mounted) setState(() { _status = status; _connecting = false; _speaking = status.contains('responding') ? _speaking : false; _listening = status.contains('Listening') || status.contains('Speak naturally'); }); },
         onError: (error) { if (mounted) setState(() { _status = error; _reply = error; _connecting = false; }); },
       );
     } catch (error) {
@@ -212,7 +212,7 @@ class _NovaHomeState extends State<NovaHome> with TickerProviderStateMixin {
     } catch (_) {
       await _say('I could not complete that request. Please check the required Android permission.');
     } finally {
-      if (mounted) { setState(() { _busy = false; if (!_speaking && !_listening) _status = _liveMode ? 'Listening for you' : 'Ready when you are'; }); if (_liveMode && !_speaking) _restartListening(); }
+      if (mounted) { setState(() { _busy = false; if (!_speaking && !_listening) _status = _liveMode ? 'Listening for you' : 'Ready when you are'; });  }
     }
   }
 
