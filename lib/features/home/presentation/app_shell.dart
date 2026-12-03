@@ -355,9 +355,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      sheetAnimationStyle: AnimationStyle(
-        duration: const Duration(milliseconds: 520),
-        reverseDuration: const Duration(milliseconds: 360),
+      sheetAnimationStyle: const AnimationStyle(
+        duration: Duration(milliseconds: 520),
+        reverseDuration: Duration(milliseconds: 360),
         curve: Curves.easeOutBack,
         reverseCurve: Curves.easeInCubic,
       ),
