@@ -20,6 +20,7 @@ class EqualizerService {
     private var pendingProfile: SavedEQProfile? = null
     private var shouldDisable: Boolean = false
     private var bitPerfectBypass: Boolean = false
+    private var volumeBoostDb: Float = 0f
 
     companion object {
         private const val TAG = "EqualizerService"
@@ -33,6 +34,7 @@ class EqualizerService {
     fun addAudioProcessor(processor: CustomEqualizerAudioProcessor) {
         audioProcessors.add(processor)
         processor.forceBypass = bitPerfectBypass
+        processor.setVolumeBoost(volumeBoostDb)
         Timber.tag(TAG).d("Audio processor added. Total: ${audioProcessors.size}")
 
         // Apply pending profile if one was set before processor was available
@@ -128,6 +130,7 @@ class EqualizerService {
      */
     fun setVolumeBoost(db: Float) {
         val safeDb = db.coerceIn(0f, 6f)
+        volumeBoostDb = safeDb
         audioProcessors.forEach { it.setVolumeBoost(safeDb) }
     }
 
