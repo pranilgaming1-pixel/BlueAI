@@ -150,7 +150,7 @@ fun SymbolIcon(
         size = if (size.isSpecified) size else LocalSymbolIconSize.current,
         weight = weight,
         mode = mode,
-        tint = if (vibrant) VibrantIconInk else if (tint.isSpecified) tint else IosTheme.contentColor,
+        tint = if (vibrant) VibrantIconInk else if (tint.isSpecified) tint else IosTheme.tint,
         variableValue = if (variableValue != null) shownValue else null,
         effect = effect,
         trigger = taps,
