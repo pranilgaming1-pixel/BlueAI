@@ -6,21 +6,22 @@
         <item name="android:windowMinWidthMinor">100%</item>
         <item name="android:windowMinWidthMajor">100%</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:windowBackground">#ffffff</item>
+        <item name="android:windowBackground">@color/bluetune_navy</item>
         <item name="android:enforceNavigationBarContrast" tools:ignore="NewApi">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
-    <!-- Launch theme: a plain black system splash that ConvxIntro picks up from seamlessly. -->
     <style name="Theme.Convx.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#000000</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="windowSplashScreenBackground">@color/bluetune_navy</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_bluetune_mark</item>
+        <item name="windowSplashScreenAnimationDuration">650</item>
         <item name="postSplashScreenTheme">@style/Theme.Convx</item>
     </style>
 
-    <!-- Widget Theme with Material 3 colors fallback for API < 31 -->
     <style name="Theme.Widget.Convx" parent="@android:style/Theme.DeviceDefault.DayNight">
-        <item name="android:colorBackground">#E6E1E5</item>
+        <item name="android:colorBackground">@color/bluetune_surface</item>
     </style>
 </resources>
