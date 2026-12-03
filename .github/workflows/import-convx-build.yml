@@ -94,6 +94,8 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Replace Flutter app with BlueTune native Convx-based Android player"
             git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            git fetch origin native-convx-migration
+            git rebase origin/native-convx-migration
             git push origin HEAD:native-convx-migration
           fi
 
