@@ -2,13 +2,19 @@
 <resources>
     <color name="teal_200">#FF03DAC5</color>
     <color name="teal_700">#FF018786</color>
-    <color name="ic_launcher_static_background">#000000</color>
-    
 
-    <!--
-      Ink on a card widget. Not day/night: the card is the album's tint, a dark
-      surface or a photo, so it is dark in either system theme. The manager
-      overrides this per instance for the one case that isn't — a LIGHT card.
-    -->
+    <!-- BlueTune visual identity -->
+    <color name="bluetune_navy">#071426</color>
+    <color name="bluetune_surface">#0D1E35</color>
+    <color name="bluetune_surface_raised">#142B49</color>
+    <color name="bluetune_blue">#3D8BFF</color>
+    <color name="bluetune_blue_bright">#67B7FF</color>
+    <color name="bluetune_cyan">#50D8F2</color>
+    <color name="bluetune_text_primary">#F3F8FF</color>
+    <color name="bluetune_text_secondary">#A7BBD4</color>
+    <color name="bluetune_icon_background">#071426</color>
+    <color name="bluetune_icon_glow">#246BCE</color>
+
+    <color name="ic_launcher_static_background">#071426</color>
     <color name="widget_on_card">#FFFFFFFF</color>
 </resources>
