@@ -126,6 +126,11 @@ class EqualizerService {
      * touching the saved profile or [shouldDisable], so it restores exactly
      * as it was when Bit Perfect is turned back off.
      */
+    fun setVolumeBoost(db: Float) {
+        val safeDb = db.coerceIn(0f, 6f)
+        audioProcessors.forEach { it.setVolumeBoost(safeDb) }
+    }
+
     fun setBitPerfectBypass(bypass: Boolean) {
         bitPerfectBypass = bypass
         audioProcessors.forEach { it.forceBypass = bypass }
