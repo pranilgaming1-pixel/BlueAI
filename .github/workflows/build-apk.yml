@@ -17,6 +17,38 @@ jobs:
           cache: true
       - name: Generate Android and iOS platform projects
         run: flutter create --platforms=android,ios --org com.bluetune --project-name bluetune .
+      - name: Install NOVA Android accessibility bridge
+        run: |
+          mkdir -p android/app/src/main/kotlin/com/bluetune/bluetune
+          mkdir -p android/app/src/main/res/xml
+          mkdir -p android/app/src/main/res/values
+          cp platform/android/MainActivity.kt android/app/src/main/kotlin/com/bluetune/bluetune/MainActivity.kt
+          cp platform/android/NovaAccessibilityService.kt android/app/src/main/kotlin/com/bluetune/bluetune/NovaAccessibilityService.kt
+          cp platform/android/nova_accessibility_service.xml android/app/src/main/res/xml/nova_accessibility_service.xml
+          cp platform/android/nova_strings.xml android/app/src/main/res/values/nova_strings.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          service = """
+                  <service
+                      android:name=".NovaAccessibilityService"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:exported="false"
+                      android:label="NOVA screen awareness">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/nova_accessibility_service" />
+                  </service>
+          """
+          if ".NovaAccessibilityService" not in s:
+              s = s.replace("</application>", service + "\\n    </application>", 1)
+          p.write_text(s)
+          print("Installed NOVA accessibility service in generated Android project.")
+          PY
       - name: Configure Android media playback service
         run: |
           python3 - <<'PY'
