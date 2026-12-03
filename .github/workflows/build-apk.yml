@@ -55,7 +55,13 @@ jobs:
           if ".NovaAccessibilityService" not in s:
               s = s.replace("</application>", service + "\n    </application>", 1)
           p.write_text(s)
-          print("Installed NOVA accessibility service in generated Android project.")
+          strings_file = Path("android/app/src/main/res/values/strings.xml")
+          if strings_file.exists():
+              import re
+              strings = strings_file.read_text()
+              strings = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">NOVA AI</string>', strings)
+              strings_file.write_text(strings)
+          print("Installed NOVA accessibility service and app label in generated Android project.")
           PY
       - name: Configure Android media playback service
         run: |
