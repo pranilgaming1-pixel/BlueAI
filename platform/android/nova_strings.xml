@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nova_accessibility_description">Allows NOVA to read visible screen labels when you explicitly request screen understanding. Password and editable-field contents are excluded.</string>
+</resources>
