@@ -1,0 +1,118 @@
+name: BlueTune native Android build
+
+on:
+  push:
+    branches:
+      - native-convx-migration
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bluetune-native-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out BlueAI migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: native-convx-migration
+          fetch-depth: 0
+
+      - name: Import Convx Android source into this repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/cosmictaserdev-creator/Convx.git /tmp/convx
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/convx/. .
+          sed -i 's#<string name="app_name">Convx</string>#<string name="app_name">BlueTune</string>#' app/src/main/res/values/app_name.xml
+          cat > README.md <<'EOF'
+          # BlueTune — Android music player
+
+          BlueTune is a native Android music player based on [Convx](https://github.com/cosmictaserdev-creator/Convx), using Kotlin, Jetpack Compose and AndroidX Media3.
+
+          The upstream Convx source, GPL-3.0 license, NOTICE and third-party attribution files are retained. BlueTune is a modified derivative; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+          ## Build
+
+          Requires JDK 21, Android SDK 37, NDK 27.0.12077973 and CMake 3.22.1.
+
+          ```bash
+          ./gradlew :app:assembleUniversalFossDebug
+          ```
+
+          The universal FOSS debug APK supports 64-bit ARM and x86_64 devices. The GitHub Actions workflow builds and uploads the APK for each migration-branch update.
+
+          ## Upstream
+
+          Original project: https://github.com/cosmictaserdev-creator/Convx
+          License: GNU General Public License v3.0.
+          EOF
+          mkdir -p .github/workflows
+          cat > .github/workflows/bluetune-native-build.yml <<'EOF'
+          name: BlueTune APK
+          on:
+            push:
+              branches: [native-convx-migration]
+            workflow_dispatch:
+          permissions:
+            contents: read
+          jobs:
+            apk:
+              runs-on: ubuntu-latest
+              timeout-minutes: 90
+              steps:
+                - uses: actions/checkout@v4
+                - uses: actions/setup-java@v4
+                  with:
+                    distribution: temurin
+                    java-version: '21'
+                - uses: android-actions/setup-android@v3
+                - name: Install Android SDK components
+                  run: sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+                - name: Build universal FOSS debug APK
+                  run: ./gradlew --no-daemon :app:assembleUniversalFossDebug
+                - name: Upload APK
+                  uses: actions/upload-artifact@v4
+                  with:
+                    name: BlueTune-universal-debug
+                    path: app/build/outputs/apk/**/*.apk
+                    if-no-files-found: error
+                    retention-days: 14
+          EOF
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git commit -m "Replace Flutter app with BlueTune native Convx-based Android player"
+            git push origin HEAD:native-convx-migration
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+
+      - name: Build universal FOSS debug APK
+        run: ./gradlew --no-daemon :app:assembleUniversalFossDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlueTune-universal-debug
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
