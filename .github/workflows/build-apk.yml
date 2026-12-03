@@ -1,10 +1,10 @@
-name: Build BlueTune Flutter APK
+name: Build JARVIS Android APK
 on:
   workflow_dispatch:
   push:
     branches: [main, nova-ai-phone-foundation]
 concurrency:
-  group: bluetune-flutter-build-${{ github.ref }}
+  group: jarvis-android-build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build-android:
@@ -17,7 +17,7 @@ jobs:
           cache: true
       - name: Generate Android and iOS platform projects
         run: flutter create --platforms=android,ios --org com.bluetune --project-name bluetune .
-      - name: Install NOVA Android accessibility bridge
+      - name: Install JARVIS Android accessibility bridge
         run: |
           mkdir -p android/app/src/main/kotlin/com/bluetune/bluetune
           mkdir -p android/app/src/main/res/xml
@@ -28,6 +28,7 @@ jobs:
           cp platform/android/nova_strings.xml android/app/src/main/res/values/nova_strings.xml
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           if 'android.permission.RECORD_AUDIO' not in s:
@@ -43,7 +44,7 @@ jobs:
                       android:name=".NovaAccessibilityService"
                       android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
                       android:exported="true"
-                      android:label="NOVA screen awareness">
+                      android:label="JARVIS screen awareness">
                       <intent-filter>
                           <action android:name="android.accessibilityservice.AccessibilityService" />
                       </intent-filter>
@@ -53,15 +54,14 @@ jobs:
                   </service>
           """
           if ".NovaAccessibilityService" not in s:
-              s = s.replace("</application>", service + "\n    </application>", 1)
+              s = s.replace("</application>", service + "\\n    </application>", 1)
           p.write_text(s)
-          strings_file = Path("android/app/src/main/res/values/strings.xml")
+          strings_file = Path("android/app/src/main/AndroidManifest.xml").parent / "res/values/strings.xml"
           if strings_file.exists():
-              import re
               strings = strings_file.read_text()
-              strings = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">NOVA AI</string>', strings)
+              strings = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">JARVIS</string>', strings)
               strings_file.write_text(strings)
-          print("Installed NOVA accessibility service and app label in generated Android project.")
+          print("Installed JARVIS accessibility service and app label.")
           PY
       - name: Configure Android media playback service
         run: |
@@ -69,7 +69,7 @@ jobs:
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          s = s.replace('android:label="bluetune"', 'android:label="NOVA AI"')
+          s = s.replace('android:label="bluetune"', 'android:label="JARVIS"')
           additions = '''
               <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
               <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -99,7 +99,7 @@ jobs:
           if "com.ryanheise.audioservice.AudioService" not in s:
               s = s.replace("</application>", service + "\\n    </application>", 1)
           p.write_text(s)
-          print("Configured Android foreground media playback service.")
+          print("Configured Android media playback service.")
           PY
       - name: Resolve dependencies
         run: flutter pub get
@@ -114,31 +114,26 @@ jobs:
               raise SystemExit("on_audio_query_android Gradle file was not found")
           for gradle in matches:
               text = gradle.read_text()
-              text, sdk_count = re.subn(r'compileSdkVersion\s+\d+', 'compileSdkVersion 35', text)
+              text, sdk_count = re.subn(r'compileSdkVersion\\s+\\d+', 'compileSdkVersion 35', text)
               if sdk_count == 0:
-                  text, sdk_count = re.subn(r'android\s*\{', 'android {\\n    compileSdkVersion 35', text, count=1)
+                  text, sdk_count = re.subn(r'android\\s*\\{', 'android {\\n    compileSdkVersion 35', text, count=1)
               if sdk_count == 0:
                   raise SystemExit(f"Could not set compileSdk 35 in {gradle}")
-              print(f"Set plugin compileSdk to 35 in {gradle}")
-              if not re.search(r'namespace\s+[\'"]', text):
+              if not re.search(r'namespace\\s+[\\'"]', text):
                   manifest = gradle.parent / "src/main/AndroidManifest.xml"
                   if not manifest.exists():
                       raise SystemExit(f"Android manifest missing: {manifest}")
-                  match = re.search(r'<manifest[^>]*package=[\'"]([^\'"]+)', manifest.read_text())
+                  match = re.search(r'<manifest[^>]*package=[\\'"]([^\\'"]+)', manifest.read_text())
                   if not match:
                       raise SystemExit(f"Could not read package from {manifest}")
                   namespace = match.group(1)
-                  updated, count = re.subn(r'android\s*\{', 'android {\n    namespace "' + namespace + '"', text, count=1)
+                  updated, count = re.subn(r'android\\s*\\{', 'android {\\n    namespace "' + namespace + '"', text, count=1)
                   if count != 1:
                       raise SystemExit(f"Could not insert namespace in {gradle}")
                   text = updated
-                  print(f"Added namespace {namespace} to {gradle}")
-              else:
-                  print(f"Namespace already present: {gradle}")
-              kotlin_fix = '\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\n    kotlinOptions { jvmTarget = "11" }\n}\n'
+              kotlin_fix = '\\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\\n    kotlinOptions { jvmTarget = "11" }\\n}\\n'
               if 'jvmTarget = "11"' not in text:
                   text += kotlin_fix
-                  print(f"Pinned Kotlin JVM target to 11 in {gradle}")
               gradle.write_text(text)
           PY
       - name: Verify legacy Android compatibility patch
@@ -154,10 +149,10 @@ jobs:
         run: flutter test
       - name: Build Android APK
         run: flutter build apk --debug
-      - name: Prepare NOVA APK
-        run: cp build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/NOVA-AI-Phone.apk
+      - name: Prepare JARVIS APK
+        run: cp build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/JARVIS-Android.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NOVA-AI-Phone-Android-APK
-          path: build/app/outputs/flutter-apk/NOVA-AI-Phone.apk
+          name: JARVIS-Android-APK
+          path: build/app/outputs/flutter-apk/JARVIS-Android.apk
