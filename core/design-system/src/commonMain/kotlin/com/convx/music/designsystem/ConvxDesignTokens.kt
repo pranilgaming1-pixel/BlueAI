@@ -7,12 +7,18 @@ import androidx.compose.ui.unit.sp
 /** Brand, layout, type, and glass defaults shared by Convx clients. */
 object ConvxDesignTokens {
     object Colors {
-        val AccentRed = Color(0xFFFA2D48)
-        val Background = Color(0xFF121212)
-        val BackgroundElevated = Color(0xFF1A1A1A)
-        val Card = Color(0xFF1C1C1E)
-        val CardSecondary = Color(0xFF2C2C2E)
-        val SecondaryLabel = Color(0xFFA1A1AA)
+        val AccentRed = Color(0xFF3D8BFF)
+        val AccentBlue = Color(0xFF3D8BFF)
+        val AccentBlueBright = Color(0xFF67B7FF)
+        val AccentCyan = Color(0xFF50D8F2)
+        val AccentDanger = Color(0xFFFF647C)
+        val Background = Color(0xFF071426)
+        val BackgroundElevated = Color(0xFF0D1E35)
+        val Card = Color(0xFF122641)
+        val CardSecondary = Color(0xFF1B3555)
+        val SecondaryLabel = Color(0xFFA7BBD4)
+        val PrimaryLabel = Color(0xFFF3F8FF)
+        val GlassHighlight = Color(0xFF67B7FF)
     }
 
     object Metrics {
