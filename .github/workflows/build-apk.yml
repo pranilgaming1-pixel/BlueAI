@@ -42,7 +42,7 @@ jobs:
                   <service
                       android:name=".NovaAccessibilityService"
                       android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-                      android:exported="false"
+                      android:exported="true"
                       android:label="NOVA screen awareness">
                       <intent-filter>
                           <action android:name="android.accessibilityservice.AccessibilityService" />
