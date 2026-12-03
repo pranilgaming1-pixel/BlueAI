@@ -1,7 +1,7 @@
 name: bluetune
-description: Free legal music streaming and offline music player.
+description: NOVA AI - an AI-powered Android phone assistant.
 publish_to: 'none'
-version: 2.0.0+2
+version: 3.0.0+3
 environment:
   sdk: '>=3.6.0 <4.0.0'
 dependencies:
@@ -34,6 +34,8 @@ dependencies:
   shimmer: ^3.0.0
   audio_video_progress_bar: ^2.0.3
   rxdart: ^0.28.0
+  speech_to_text: ^7.0.0
+  flutter_tts: ^4.2.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
