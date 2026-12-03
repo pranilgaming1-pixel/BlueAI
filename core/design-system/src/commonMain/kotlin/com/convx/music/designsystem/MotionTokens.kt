@@ -11,15 +11,15 @@ import kotlin.math.exp
 
 /** Shared timing and curves for Convx navigation, artwork morphs, and selection motion. */
 object MotionTokens {
-    const val ArtworkMillis = 420
-    const val SharedArtworkMillis = 560
-    const val PushMillis = 300
-    const val PageEnterMillis = 340
+    const val ArtworkMillis = 350
+    const val SharedArtworkMillis = 500
+    const val PushMillis = 260
+    const val PageEnterMillis = 300
     const val PageExitMillis = 220
-    const val PlayerMorphEnterMillis = 390
+    const val PlayerMorphEnterMillis = 340
     const val PlayerMorphExitMillis = 260
-    const val PlayerMorphStiffness = 720f
-    const val PlayerSheetStiffness = 320f
+    const val PlayerMorphStiffness = 950f
+    const val PlayerSheetStiffness = 360f
     const val PlayerSheetLandingDamping = 0.72f
     const val PlayerLandingDamping = 0.5f
     const val PlayerLandingStiffness = 140f
