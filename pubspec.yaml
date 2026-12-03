@@ -36,6 +36,10 @@ dependencies:
   rxdart: ^0.28.0
   speech_to_text: ^7.0.0
   flutter_tts: ^4.2.2
+  gemini_live: ^2026.11.26
+  record: ^6.2.1
+  flutter_soloud: ^5.4.3
+  flutter_secure_storage: ^11.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
