@@ -35,7 +35,13 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     private var inputEnded = false
 
     private var filters: List<BiquadFilter> = emptyList()
-    private var preampGain: Double = 1.0  // Linear preamp gain multiplier
+    private var preampGain: Double = 1.0  // Linear EQ preamp gain multiplier
+    @Volatile private var volumeBoostDb: Float = 0f
+
+    /** User-controlled output lift, capped to +6 dB and soft-clipped at the output. */
+    fun setVolumeBoost(db: Float) {
+        volumeBoostDb = db.coerceIn(0f, 6f)
+    }
     private var pendingProfile: ParametricEQ? = null
 
     companion object {
@@ -137,8 +143,8 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         inputBuffer.order(ByteOrder.nativeOrder())
         val inputSize = inputBuffer.remaining()
         if (inputSize == 0) return
-        if (forceBypass || !equalizerEnabled || channelCount !in 1..2 ||
-            encoding != C.ENCODING_PCM_16BIT || (filters.isEmpty() && preampGain == 1.0)
+        if (forceBypass || (!equalizerEnabled && volumeBoostDb <= 0f) || channelCount !in 1..2 ||
+            encoding != C.ENCODING_PCM_16BIT || (filters.isEmpty() && preampGain == 1.0 && volumeBoostDb <= 0f)
         ) {
             outputBuffer = inputBuffer.slice().order(ByteOrder.nativeOrder())
             inputBuffer.position(inputBuffer.limit())
@@ -175,6 +181,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
 
     private fun processAudioBuffer16Bit(input: ByteBuffer, output: ByteBuffer) {
         val frames = input.remaining() / (Short.SIZE_BYTES * channelCount)
+        val outputGain = preampGain * 10.0.pow(volumeBoostDb.toDouble() / 20.0)
         repeat(frames) {
             var left = input.short / 32768.0
             var right = if (channelCount == 2) input.short / 32768.0 else 0.0
@@ -183,8 +190,8 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
                 left = filter.processSample(left)
                 if (channelCount == 2) right = filter.processRightSample(right)
             }
-            output.putShort(toPcm16Sample(left * preampGain))
-            if (channelCount == 2) output.putShort(toPcm16Sample(right * preampGain))
+            output.putShort(toPcm16Sample(left * outputGain))
+            if (channelCount == 2) output.putShort(toPcm16Sample(right * outputGain))
         }
         output.put(input)
     }
